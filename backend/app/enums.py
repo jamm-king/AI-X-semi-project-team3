@@ -2,7 +2,7 @@ from enum import Enum
 
 class OrderState(str, Enum):
     RECEIVED = "주문접수"
-    SHIPPED = " 출고성공"
+    SHIPPED = "출고성공"
     FAILED = "출고실패"
     PARTIAL = "부분출고"
 
