@@ -1,20 +1,21 @@
-import React from 'react'
-import Searchbar from './Searchbar'
-import Upload from './Upload'
+import React from 'react';
+import Searchbar from './Searchbar';
+import Upload from './Upload';
 
 const Topbar = () => {
   return (
-    <div style={{
-      width: "100%",
-      flex: 1,
-      display: "flex",
-      flexDirection: "row",
-      justifyContent: "space-between"
-    }}>
-      <Searchbar />
-      <Upload />
-    </div>
-  )
-}
+    <header className="topbar">
+      {/* 상단바 좌측: 검색창 영역 */}
+      <div className="topbar-left">
+        <Searchbar />
+      </div>
 
-export default Topbar
+      {/* 상단바 우측: 업로드 액션 영역 */}
+      <div className="topbar-right">
+        <Upload />
+      </div>
+    </header>
+  );
+};
+
+export default Topbar;
