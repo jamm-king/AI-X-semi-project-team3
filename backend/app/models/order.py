@@ -29,7 +29,9 @@ class Order(Base):
         if states == {OrderState.SHIPPED}:
             self.state = OrderState.SHIPPED
         elif states & {OrderState.SHIPPED, OrderState.PARTIAL}:
-            self.state = OrderState.PAITIAL
-        else: self.state = OrderState.RECEIVED
-
+            self.state = OrderState.PARTIAL
+        elif OrderState.FAILED in states:
+            self.state = OrderState.FAILED
+        else:
+            self.state = OrderState.RECEIVED
     
