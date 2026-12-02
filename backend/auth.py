@@ -1,20 +1,16 @@
 import bcrypt
 import jwt
 from datetime import datetime, timedelta, timezone
-from fastapi import Depends, FastAPI, HTTPException, status
+from fastapi import Depends, FastAPI, HTTPException, Request, Response, status
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from pydantic import BaseModel, ConfigDict, EmailStr, Field
 from sqlalchemy.orm import Session
+from config import settings
 
 ######## DB파일 경로확인 #######
 from database import get_session
 from repositories import UserRepository
-
-SECRET_KEY = "zustand-fastapi-jwt-secret-key-2026"
-ALGORITHM = "HS256"
-ACCESS_TOKEN_EXPIRE_MINUTES = 2
-REFRESH_TOKEN_EXPIRE_DAYS = 7
 
 security = HTTPBearer()
 app = FastAPI()
@@ -53,13 +49,6 @@ class UserResponse(BaseResponse):
 class TokenResponse(BaseModel):
     userId: int
     accessToken: str
-    refreshToken: str
-
-
-# 토큰 재발급 요청 모델
-class RefreshRequest(BaseModel):
-    refreshToken: str
-
 
 # 의존성 주입(DB세션을 새로 열어 UserRepository를 생성)
 def get_user_repo(db: Session = Depends(get_session)) -> UserRepository:
@@ -102,7 +91,7 @@ def verify_token(token: str) -> dict:
         raise HTTPException(status_code=401, detail="유효하지 않은 토큰입니다.")
 
 
-# 로그인 되었는지 안되었는지 검사()
+# 로그인 되었는지 안되었는지 검사
 def get_current_user(
     credentials: HTTPAuthorizationCredentials = Depends(security),
     user_repo: UserRepository = Depends(get_user_repo),
@@ -113,14 +102,14 @@ def get_current_user(
     if payload.get("type") != "access":
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="유효하지 않은 토큰 타입입니다. (액세스 토큰이 필요합니다.)",
+            detail="유효하지 않은 토큰 타입입니다.(액세스 토큰이 필요합니다.)",
         )
 
     user_id = payload.get("sub")
     if user_id is None:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="유효하지 않은 토큰입니다. (사용자 정보가 없습니다.)",
+            detail="유효하지 않은 토큰입니다.(사용자 정보가 없습니다.)",
         )
 
     user = user_repo.get(int(user_id))
@@ -160,6 +149,7 @@ def signup(
 @app.post("/login", response_model=TokenResponse)
 def login(
     login_data: UserCreate,
+    response: Response,
     user_repo: UserRepository = Depends(get_user_repo),
 ):
     # user(email)가 존재하는지 확인하고, 비밀번호가 일치하는지 확인
@@ -180,24 +170,51 @@ def login(
         timedelta(days=REFRESH_TOKEN_EXPIRE_DAYS),
     )
 
+    # HttpOnly 쿠키에 refreshToken 저장
+    response.set_cookie(
+        key="refreshToken", # 브라우저 쿠키 저장소에 저장될 이름표
+        value=refresh_token, # 브라우저 쿠키 저장소에 저장될 값
+        httponly=True, # 자바스크립트 코드로 쿠키를 훔쳐보지 못하게 막음(해킹XSS 공격 방지)
+        secure=False,  # F : 암호화 되지 않은 http://통신에서도 브라우저가 쿠키 저장(HTTPS 배포 시 True로 변경)
+        samesite="lax", # 브라우저가 다른 도메인에서 쿠키를 보내는 것을 제한(보안 강화)
+        #프론트엔드 요청시 credentials: "include"나 withCredentials: true 옵션 주기(포트번호 달라도 같은 사이트면 쿠키 전송)
+        max_age=60 * 60 * 24 * REFRESH_TOKEN_EXPIRE_DAYS, #쿠키의 유효기간(초 단위)
+        path="/", # 최상단 루트 : 쿠키전송 허용범위(전체)
+    )
+
     return TokenResponse(
         userId=user.id,
         accessToken=access_token,
-        refreshToken=refresh_token,
     )
 
 # accessToken이 만료로 토큰 재발급
 @app.post("/refresh", response_model=TokenResponse)
-def refresh_tokens(body: RefreshRequest):
+def refresh_tokens(request: Request, response: Response):
+    
+    refresh_token = request.cookies.get("refreshToken")
+    
+    # 쿠키에서 꺼내온 리프레시 토큰이 존재하지 않으면 401 에러
+    if refresh_token is None:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="리프레시 토큰이 존재하지 않습니다.",
+        )
+        
     # 토큰검증(리플레시토큰 만료된 경우 401토근이 만료되었습니다. 종료)
-    payload = verify_token(body.refreshToken)
+    payload = verify_token(refresh_token)
     if payload.get("type") != "refresh":
-        raise HTTPException(status_code=401, detail="유효하지 않은 토큰 타입입니다. (리프레시 토큰이 필요합니다.)")
+        raise HTTPException(
+            status_code=401, 
+            detail="유효하지 않은 토큰 타입입니다. (리프레시 토큰이 필요합니다.)"
+        )
 
     #리플레시 토큰 유효하다면 엑세스, 리플레시 토큰 둘다 재발급
     user_id = payload.get("sub")
     if not user_id:
-        raise HTTPException(status_code=401, detail="유효하지 않은 토큰입니다.")
+        raise HTTPException(
+            status_code=401, 
+            detail="유효하지 않은 토큰입니다."
+        )
 
     access_token = create_token(
         {"sub": user_id, "type": "access"},
@@ -208,13 +225,30 @@ def refresh_tokens(body: RefreshRequest):
         timedelta(days=REFRESH_TOKEN_EXPIRE_DAYS),
     )
 
+    # 새로 발급한 refreshToken으로 쿠키 갱신
+    response.set_cookie(
+        key="refreshToken",
+        value=refresh_token,
+        httponly=True,
+        secure=False,  # HTTPS 배포 시 True로 변경
+        samesite="lax",
+        max_age=60 * 60 * 24 * REFRESH_TOKEN_EXPIRE_DAYS,
+        path="/",
+    )
+    
     return TokenResponse(
             userId=int(user_id),
             accessToken=access_token,
-            refreshToken=refresh_token,
     )
 
+# 로그아웃
 @app.post("/logout")
-def logout(current_user=Depends(get_current_user)):
-    # 서버는 응답만 내려주고, 실제 토큰 삭제는 프론트엔드(Zustand)가 수행
+def logout(response: Response):
+    response.delete_cookie(
+        key="refreshToken",
+        path="/",
+        httponly=True,
+        secure=False,
+        samesite="lax",
+    )
     return {"message": "로그아웃 되었습니다."}
