@@ -52,7 +52,7 @@ const Login = () => {
               <input type="text" id="email" name="email" placeholder="name@company.com" onChange={(e)=>{setEmail(e.value)}} value={email} />
             </label><br />
             <label>비밀번호<br />
-              <input type="text" id="password" name="password" placeholder="비밀번호 입력" onChange={(e)=>{setPassword(e.value)}} value={password} />
+              <input type="password" id="password" name="password" placeholder="비밀번호 입력" onChange={(e)=>{setPassword(e.value)}} value={password} />
             </label><br />
             <button type="submit">로그인</button>
           </form>
