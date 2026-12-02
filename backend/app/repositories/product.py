@@ -4,7 +4,7 @@ from app.models import Product
 from app.repositories.base import BaseRepository, Page
 
 class ProductRepository(BaseRepository[Product]):
-    modle = Product
+    model = Product
     log_target = LogTarget.PRODUCT
 
     def find_by_code(self,code:str)-> Product|None:
