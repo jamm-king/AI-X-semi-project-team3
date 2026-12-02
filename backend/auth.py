@@ -7,10 +7,8 @@ from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from pydantic import BaseModel, ConfigDict, EmailStr, Field
 from sqlalchemy.orm import Session
 from config import settings
-
-######## DB파일 경로확인 #######
-from database import get_session
-from repositories import UserRepository
+from app.db import get_db
+from app.repositories import UserRepository
 
 SECRET_KEY = settings.SECRET_KEY
 ALGORITHM = settings.ALGORITHM
@@ -56,7 +54,7 @@ class TokenResponse(BaseModel):
     accessToken: str
 
 # 의존성 주입(DB세션을 새로 열어 UserRepository를 생성)
-def get_user_repo(db: Session = Depends(get_session)) -> UserRepository:
+def get_user_repo(db: Session = Depends(get_db)) -> UserRepository:
     return UserRepository(session=db)
 
 
