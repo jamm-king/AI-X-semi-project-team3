@@ -7,7 +7,7 @@ const Searchbar = () => {
       <input
         type="text"
         className="searchbar-input"
-        placeholder="검색어를 입력하세요..."
+        placeholder="상품, 고객, 주문, 입출고 내역 검색"
       />
     </div>
   );
