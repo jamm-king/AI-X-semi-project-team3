@@ -1,5 +1,6 @@
 import axios from "axios";
-import { createContext, useRef } from "react";
+import { createContext, useEffect, useRef, useState } from "react";
+import { api, API_BASE_URL } from "../api/axios";
 
 export const AuthContext = createContext(null);
 
@@ -24,11 +25,12 @@ export const AuthProvider = ({ children }) => {
   const refreshAccessToken = async () => {
     if (!refershPromiseRef.current) {
       refershPromiseRef.current = axios.post(
-        "http://localhost:8000/refresh",
-        {},
-        { withCredentials: true }
+        url=API_BASE_URL + "/refresh",
+        data={},
+        config={ withCredentials: true }
       ).then(({ data }) => {
         saveToken(data.accessToken);
+        setUserId(data.userId);
         return data.accessToken;
       }).finally(() => {
         refershPromiseRef.current = null;
@@ -69,7 +71,8 @@ export const AuthProvider = ({ children }) => {
       (response) => response,
       async (error) => {
         const originalRequest = error.config;
-        if(error.response?.status !== 401 || !originalRequest || originalRequest._retry) {
+        if(error.response?.status !== 401 || !originalRequest || originalRequest._retry
+           || originalRequest.url === "/login" || originalRequest.url === "/logout") {
           return Promise.reject(error);
         }
 
@@ -84,6 +87,11 @@ export const AuthProvider = ({ children }) => {
         }
       }
     )
+
+    return () => {
+      api.interceptors.request.eject(reqId);
+      api.interceptors.response.eject(resId);
+    }
   }, []);
 
   useEffect(() => {
