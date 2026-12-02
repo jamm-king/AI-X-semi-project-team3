@@ -11,7 +11,7 @@ class Product(Base):
     product_code: Mapped[str] = mapped_column(String(100), unique=True, nullable=False)
     product_qty: Mapped[int] = mapped_column(Integer, nullable = False, default=0)
     name: Mapped[str] = mapped_column(String(100), unique=True, nullable=False)
-    image: Mapped[str|None] = mapped_column(String(225))
+    image: Mapped[str|None] = mapped_column(String(255))
     category: Mapped[str|None]=mapped_column(String(50))
     created_at: Mapped[dt.datetime|None]= mapped_column(DateTime, default=dt.datetime.now)
 
