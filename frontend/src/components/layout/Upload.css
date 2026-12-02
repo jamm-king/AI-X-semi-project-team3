@@ -1,3 +1,7 @@
+* {
+  box-sizing: border-box;
+  transition: background-color 0.18s ease, color 0.18s ease
+}
 .upload-overlay {
   position: fixed;
   inset: 0;
