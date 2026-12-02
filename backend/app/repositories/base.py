@@ -63,8 +63,8 @@ class BaseRepository(Generic[T]):
             self._log(LogType.ADD)
         return obj
     
-    def update(self, obh: T)-> T:
-        with self.transaction():
+    def update(self, obj: T)-> T:
+        with self._transaction():
             obj = self.session.merge(obj)
             self.session.flush()
             self._log(LogType.UPDATE)
