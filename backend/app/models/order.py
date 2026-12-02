@@ -26,3 +26,10 @@ class Order(Base):
 
     def update_state(self) -> None:
         states = {item.state for item in self.items}
+        if states == {OrderState.SHIPPED}:
+            self.state = OrderState.SHIPPED
+        elif states & {OrderState.SHIPPED, OrderState.PARTIAL}:
+            self.state = OrderState.PAITIAL
+        else: self.state = OrderState.RECEIVED
+
+    
