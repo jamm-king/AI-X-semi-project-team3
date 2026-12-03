@@ -305,123 +305,63 @@ const OrderManage = () => {
             <tbody>
               {orders.length === 0 ? (
                 <tr>
-                  <td
-                    colSpan={orders.length > 0 ? 6 : 5}
-                    className="manage-empty"
-                  >
+                  <td colSpan={5} className="manage-empty">
                     주문 내역이 없습니다.
                   </td>
                 </tr>
               ) : (
-                orders.map((row) => {
-                  const isEditing = editingId === row.id && draft;
-                  const productInfo = findProduct(
-                    isEditing ? draft.productId : row.productId,
-                  );
-                  const buyerInfo = findSeller(
-                    isEditing ? draft.buyerId : row.buyerId,
-                  );
+                orders.map((order) => {
+                  const buyer = findBuyer(order.buyerId);
+                  const details = order.orderDetails;
 
-                  return (
-                    <tr key={row.id}>
-                      <td>
-                        {isEditing ? (
-                          <input
-                            type="date"
-                            className="manage-cell-input"
-                            value={draft.date}
-                            onChange={(e) =>
-                              setDraft({ ...draft, date: e.target.value })
-                            }
-                          />
-                        ) : (
-                          toDateInput(row.date)
+                  return details.map((detail, index) => {
+                    const product = findProduct(detail.productId);
+                    const isFirst = index === 0;
+
+                    return (
+                      <tr key={`${order.id}-${detail.id}`}>
+                        {isFirst && (
+                          <>
+                            <td rowSpan={details.length}>
+                              {toDateInput(order.date)}
+                            </td>
+
+                            <td rowSpan={details.length}>
+                              {buyer?.name ?? "-"}
+                            </td>
+                          </>
                         )}
-                      </td>
-                      <td>
-                        {isEditing ? (
-                          <select
-                            className="manage-cell-select"
-                            value={draft.buyerId}
-                            onChange={(e) =>
-                              setDraft({ ...draft, buyerId: e.target.value })
-                            }
-                          >
-                            {buyerOptions}
-                          </select>
-                        ) : (
-                          (buyerInfo?.name ?? "-")
-                        )}
-                      </td>
-                      <td>
-                        {isEditing ? (
-                          <select
-                            className="manage-cell-select"
-                            value={draft.productId}
-                            onChange={(e) =>
-                              setDraft({ ...draft, productId: e.target.value })
-                            }
-                          >
-                            {productOptions}
-                          </select>
-                        ) : (
-                          (prodInfo?.name ?? "-")
-                        )}
-                      </td>
-                      <td className="text-right manage-qty-cell">
-                        {isEditing ? (
-                          <input
-                            type="number"
-                            min="1"
-                            className="manage-cell-input manage-cell-input--num"
-                            value={draft.qty}
-                            onChange={(e) =>
-                              setDraft({ ...draft, qty: e.target.value })
-                            }
-                          />
-                        ) : (
-                          `${Number(row.qty ?? 0).toLocaleString()}개`
-                        )}
-                      </td>
-                      <td className="text-center">
-                        <div className="manage-row-actions">
-                          {isEditing ? (
-                            <>
+
+                        <td>{product?.name ?? "-"}</td>
+
+                        <td className="text-right manage-qty-cell">
+                          {Number(detail.qty).toLocaleString()}개
+                        </td>
+
+                        {isFirst && (
+                          <td rowSpan={details.length} className="text-center">
+                            <div className="manage-row-actions">
                               <button
                                 type="button"
                                 className="manage-edit-btn"
-                                onClick={() => saveEdit(row)}
+                                onClick={() => startEdit(order)}
                               >
-                                저장
+                                수정
                               </button>
+
                               <button
                                 type="button"
-                                className="manage-cancel-btn"
-                                onClick={resetEdit}
+                                className="manage-delete-btn"
+                                onClick={() => handleDelete(order.id)}
                               >
-                                취소
+                                삭제
                               </button>
-                            </>
-                          ) : (
-                            <button
-                              type="button"
-                              className="manage-edit-btn"
-                              onClick={() => startEdit(row)}
-                            >
-                              수정
-                            </button>
-                          )}
-                          <button
-                            type="button"
-                            className="manage-delete-btn"
-                            onClick={() => handleDelete(row.id)}
-                          >
-                            삭제
-                          </button>
-                        </div>
-                      </td>
-                    </tr>
-                  );
+                            </div>
+                          </td>
+                        )}
+                      </tr>
+                    );
+                  });
                 })
               )}
             </tbody>
