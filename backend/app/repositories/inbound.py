@@ -24,6 +24,41 @@ class InboundRepository(BaseRepository[Inbound]):
             self._log(LogType.UPDATE, LogTarget.PRODUCT)
         return inbound
 
+    def remove(self, inbound_id: int)-> None:
+        with self._transaction():
+            inbound = self._get_or_raise(Inbound, inbound_id, lock=True)
+            product = self._get_or_raise(Product, inbound.product_id, lock=True)
+            product.decrease_qty(inbound.inbound_qty)
+            self.session.delete(inbound)
+            self._log(LogType.DELETE)
+            self._log(LogType.UPDATE, LogTarget.PRODUCT)
+
+    def change(self, inbound_id: int, data: InboundCreate)-> Inbound:
+        if data.qty <= 0:
+            raise ValueError("입고 수량 확인")
+        with self._transaction():
+            inbound = self._get_or_raise(Inbound, inbound_id, lock=True)
+            self._get_or_raise(Seller, data.sellerId)
+            old = self._get_or_raise(Product, inbound.product_id, lock=True)
+            if old.id == data.productId:
+                diff = data.qty - inbound.inbound_qty
+                if diff >0:
+                    old.increase_qty(diff)
+                elif diff <0:
+                    old.decrease_qty(-diff)
+            else:
+                old.decrease_qty(inbound.inbound_qty)
+                new = self._get_or_raise(Product, data.productId, lock=True)
+                new.increase_qty(data.qty)
+            inbound.inbound_qty= data.qty
+            inbound.inbound_date=to_datetime(data.date)
+            inbound.seller_id = data.sellerId
+            inbound.product_id = data.productId
+            self.session.flush()
+            self._log(LogType.UPDATE)
+            self._log(LogType.UPDATE, LogTarget.PRODUCT)
+        return inbound
+
     def search(self, keyword: str) -> list[Inbound]:
         pattern = f"%{keyword}%"
         stmt = (

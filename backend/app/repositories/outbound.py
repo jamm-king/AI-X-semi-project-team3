@@ -13,12 +13,11 @@ class OutboundRepository(BaseRepository[Outbound]):
     def ship_order(self, order_id: int) -> list[Outbound]:
         with self._transaction():
             order = self._get_or_raise(Order, order_id, lock=True)
-            if order.state != OrderState.RECEIVED:
-                raise ValueError(
-                    f"주문 {order_id}번은 이미 출고 처리를 했습니다."
-                )
+            waiting = [i for i in order.items if i.state == OrderState.RECEIVED]
+            if not waiting:
+                raise ValueError(f"주문 {order_id}번 확인 필요")
             shipped = []
-            for item in sorted(order.items, key=lambda i: i.product_id):
+            for item in sorted(waiting, key=lambda i: i.product_id):
                 outbound = self._ship_item(item)
                 if outbound is not None:
                     shipped.append(outbound)
@@ -64,6 +63,66 @@ class OutboundRepository(BaseRepository[Outbound]):
             self._log(LogType.ADD)
             self._log(LogType.UPDATE, LogTarget.PRODUCT)
         return outbound
+
+    def change(self, outbound_id: int, data: OutboundCreate) -> Outbound:
+        if data.qty <= 0:
+            raise ValueError("출고 수량은 1개 이상이어야 합니다.")
+        with self._transaction():
+            outbound = self._get_or_raise(Outbound, outbound_id, lock=True)
+            item = outbound.item
+            order = None
+            if item is not None:
+                order = self._get_or_raise(Order, item.order_id, lock=True)
+                if data.productId != item.product_id:
+                    raise ValueError("주문으로 나간 출고는 상품을 바꿀 수 없습니다.")
+                if data.qty > item.order_qty:
+                    raise ValueError(
+                        f"주문 수량 {item.order_qty}개보다 많이 출고할 수 없습니다."
+                    )
+            old = self._get_or_raise(Product, outbound.product_id, lock=True)
+            if old.id == data.productId:
+                diff = data.qty - outbound.outbound_qty
+                if diff > 0:
+                    old.decrease_qty(diff)
+                elif diff < 0:
+                    old.increase_qty(-diff)
+            else:
+                old.increase_qty(outbound.outbound_qty)
+                new = self._get_or_raise(Product, data.productId, lock=True)
+                new.decrease_qty(data.qty)
+            outbound.outbound_qty = data.qty
+            outbound.outbound_date = to_datetime(data.date)
+            outbound.product_id = data.productId
+            if item is not None:
+                item.update_state()
+                order.update_state()
+            self.session.flush()
+            self._log(LogType.UPDATE)
+            self._log(LogType.UPDATE, LogTarget.PRODUCT)
+            if order is not None:
+                self._log(LogType.UPDATE, LogTarget.ORDER_PRODUCT)
+                self._log(LogType.UPDATE, LogTarget.ORDER)
+        return outbound
+
+    def remove(self, outbound_id: int) -> None:
+        with self._transaction():
+            outbound = self._get_or_raise(Outbound, outbound_id, lock=True)
+            item = outbound.item
+            order = None
+            if item is not None:
+                order = self._get_or_raise(Order, item.order_id, lock=True)
+            product = self._get_or_raise(Product, outbound.product_id, lock=True)
+            product.increase_qty(outbound.outbound_qty)
+            if item is not None:
+                item.outbound = None
+                item.state = OrderState.RECEIVED
+                order.update_state()
+            self.session.delete(outbound)
+            self._log(LogType.DELETE)
+            self._log(LogType.UPDATE, LogTarget.PRODUCT)
+            if order is not None:
+                self._log(LogType.UPDATE, LogTarget.ORDER_PRODUCT)
+                self._log(LogType.UPDATE, LogTarget.ORDER)
 
     def search(self, keyword: str) -> list[Outbound]:
         pattern = f"%{keyword}%"
