@@ -1,11 +1,10 @@
-/* 공통 관리 페이지(입고·출고·상품·고객 등) 루트 컨테이너 */
+/* 공통 관리 페이지 레이아웃 */
 .manage-page {
   display: flex;
   flex-direction: column;
-  gap: 18px;
+  gap: 20px;
 }
 
-/* 페이지 상단 제목 및 설명 영역 */
 .manage-header {
   display: flex;
   flex-direction: column;
@@ -14,33 +13,32 @@
 
 .manage-title {
   margin: 0;
-  font-size: 1.35rem;
+  font-size: 22px;
   font-weight: 700;
-  color: #0F172A;
+  color: #1b2433;
 }
 
 .manage-desc {
   margin: 0;
-  font-size: 0.875rem;
-  color: #64748B;
+  font-size: 13px;
+  color: #64748b;
 }
 
-/* 안내 및 오류 알림 배너 */
 .manage-alert {
   padding: 10px 14px;
   border-radius: 8px;
-  background-color: #FEF2F2;
-  border: 1px solid #FECACA;
-  color: #B91C1C;
-  font-size: 0.85rem;
+  background-color: #fef2f2;
+  border: 1px solid #fecaca;
+  color: #b91c1c;
+  font-size: 13px;
 }
 
-/* 상단 입력줄 및 등록/수정 버튼 카드 */
+/* 상단 입력 폼 카드 */
 .manage-form-card {
-  background-color: #FFFFFF;
-  border: 1px solid #E2E8F0;
-  border-radius: 10px;
-  padding: 18px 20px;
+  background-color: #ffffff;
+  border: 1px solid #e2e8f0;
+  border-radius: 12px;
+  padding: 16px 20px;
 }
 
 .manage-form-grid {
@@ -54,42 +52,104 @@
   display: flex;
   flex-direction: column;
   gap: 6px;
-  min-width: 150px;
+  min-width: 140px;
+  flex: 1 1 150px;
 }
 
 .manage-field--wide {
-  flex: 1 1 260px;
+  flex: 2 1 220px;
 }
 
 .manage-field--narrow {
-  width: 140px;
-  min-width: 120px;
+  max-width: 130px;
+  flex: 0 1 130px;
 }
 
 .manage-label {
-  font-size: 0.8rem;
+  font-size: 12px;
   font-weight: 600;
-  color: #334155;
+  color: #475569;
 }
 
 .manage-input,
 .manage-select {
   height: 38px;
   padding: 0 12px;
-  border: 1px solid #CBD5E1;
+  border: 1px solid #cbd5e1;
   border-radius: 8px;
-  background-color: #FFFFFF;
-  color: #0F172A;
-  font-size: 0.875rem;
+  background-color: #ffffff;
+  color: #1e293b;
+  font-size: 13px;
   outline: none;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
 }
 
 .manage-input:focus,
 .manage-select:focus {
-  border-color: #16A34A;
+  border-color: #0f766e;
+  box-shadow: 0 0 0 3px rgba(15, 118, 110, 0.12);
 }
 
-/* 폼 액션 버튼 그룹 */
+.manage-input:disabled,
+.manage-select:disabled {
+  background-color: #f1f5f9;
+  color: #94a3b8;
+  cursor: not-allowed;
+}
+
+/* 로컬 이미지 선택 및 미리보기 영역 (상품 관리 전용 추가 스타일) */
+.manage-img-picker {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 38px;
+}
+
+.manage-thumb {
+  width: 38px;
+  height: 38px;
+  border-radius: 8px;
+  object-fit: cover;
+  border: 1px solid #cbd5e1;
+  background-color: #f8fafc;
+  flex-shrink: 0;
+}
+
+.manage-thumb-placeholder {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 38px;
+  height: 38px;
+  border-radius: 8px;
+  border: 1px dashed #cbd5e1;
+  background-color: #f8fafc;
+  color: #94a3b8;
+  font-size: 11px;
+  font-weight: 600;
+  flex-shrink: 0;
+}
+
+.manage-file-btn {
+  height: 38px;
+  padding: 0 12px;
+  border: 1px solid #cbd5e1;
+  border-radius: 8px;
+  background-color: #ffffff;
+  color: #334155;
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color 0.15s ease, border-color 0.15s ease;
+}
+
+.manage-file-btn:hover {
+  background-color: #f8fafc;
+  border-color: #94a3b8;
+}
+
+/* 상단 폼 액션 버튼 */
 .manage-actions {
   display: flex;
   align-items: center;
@@ -101,61 +161,48 @@
   padding: 0 18px;
   border: none;
   border-radius: 8px;
-  background-color: #16A34A;
-  color: #FFFFFF;
-  font-size: 0.875rem;
+  background-color: #0f766e;
+  color: #ffffff;
+  font-size: 13px;
   font-weight: 600;
+  white-space: nowrap;
   cursor: pointer;
+  transition: background-color 0.15s ease;
 }
 
-.manage-submit-btn:hover:not(:disabled) {
-  background-color: #15803D;
+.manage-submit-btn:hover {
+  background-color: #115e59;
 }
 
-.manage-submit-btn:disabled {
-  opacity: 0.6;
-  cursor: not-allowed;
-}
-
-.manage-cancel-btn {
-  height: 38px;
-  padding: 0 14px;
-  border: 1px solid #CBD5E1;
-  border-radius: 8px;
-  background-color: #FFFFFF;
-  color: #475569;
-  font-size: 0.875rem;
-  cursor: pointer;
-}
-
-/* 하단 목록 카드 */
+/* 목록 카드 및 페이지네이션 */
 .manage-list-card {
-  background-color: #FFFFFF;
-  border: 1px solid #E2E8F0;
-  border-radius: 10px;
-  padding: 18px 20px;
+  background-color: #ffffff;
+  border: 1px solid #e2e8f0;
+  border-radius: 12px;
+  overflow: hidden;
 }
 
 .manage-list-header {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  margin-bottom: 14px;
+  gap: 12px;
+  padding: 16px 20px;
+  border-bottom: 1px solid #e2e8f0;
 }
 
 .manage-list-title {
   margin: 0;
-  font-size: 1rem;
+  font-size: 16px;
   font-weight: 700;
-  color: #0F172A;
+  color: #1b2433;
 }
 
 .manage-list-count {
-  font-size: 0.8rem;
-  color: #64748B;
+  font-size: 12px;
+  color: #64748b;
 }
 
-/* 페이지네이션 컨트롤 */
 .manage-pagination {
   display: flex;
   align-items: center;
@@ -163,13 +210,13 @@
 }
 
 .manage-page-btn {
-  height: 30px;
+  height: 32px;
   padding: 0 10px;
-  border: 1px solid #CBD5E1;
+  border: 1px solid #cbd5e1;
   border-radius: 6px;
-  background-color: #FFFFFF;
+  background-color: #ffffff;
   color: #334155;
-  font-size: 0.8rem;
+  font-size: 12px;
   cursor: pointer;
 }
 
@@ -179,11 +226,11 @@
 }
 
 .manage-page-info {
-  font-size: 0.8rem;
+  font-size: 12px;
   color: #475569;
 }
 
-/* 데이터 테이블 스타일 */
+/* 테이블 스타일 */
 .manage-table-wrap {
   width: 100%;
   overflow-x: auto;
@@ -192,76 +239,122 @@
 .manage-table {
   width: 100%;
   border-collapse: collapse;
-  font-size: 0.875rem;
+  font-size: 13px;
+}
+
+.manage-table th,
+.manage-table td {
+  padding: 12px 16px;
+  border-bottom: 1px solid #f1f5f9;
+  vertical-align: middle;
+  color: #1e293b;
 }
 
 .manage-table th {
-  text-align: left;
-  padding: 10px 12px;
-  background-color: #F8FAFC;
-  color: #64748B;
+  background-color: #f8fafc;
   font-weight: 600;
-  font-size: 0.8rem;
-  border-bottom: 1px solid #E2E8F0;
+  color: #475569;
+  text-align: left;
 }
 
-.manage-table td {
-  padding: 12px;
-  border-bottom: 1px solid #F1F5F9;
-  color: #1E293B;
+.manage-table tbody tr:hover {
+  background-color: #f8fafc;
 }
 
-.manage-table th.text-right,
-.manage-table td.text-right {
-  text-align: right;
-}
-
-.manage-table th.text-center,
-.manage-table td.text-center {
+.manage-empty {
   text-align: center;
+  color: #94a3b8;
+  padding: 32px 16px !important;
 }
 
 .manage-qty-cell {
   font-weight: 600;
+  font-variant-numeric: tabular-nums;
 }
 
-/* 행 단위 수정·삭제 버튼 */
+.text-right {
+  text-align: right !important;
+}
+
+.text-center {
+  text-align: center !important;
+}
+
+/* 구분 배지 (판매 / 판매 외 출고) */
+.manage-badge {
+  display: inline-block;
+  padding: 3px 8px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.manage-badge--ok {
+  background-color: #ecfdf5;
+  color: #047857;
+}
+
+.manage-badge--warn {
+  background-color: #fff7ed;
+  color: #c2410c;
+}
+
+/* 행 단위 수정/삭제 버튼 */
 .manage-row-actions {
   display: inline-flex;
+  align-items: center;
   gap: 6px;
 }
 
-.manage-edit-btn {
-  padding: 4px 10px;
-  border: 1px solid #CBD5E1;
+.manage-edit-btn,
+.manage-cancel-btn,
+.manage-delete-btn {
+  height: 30px;
+  padding: 0 10px;
   border-radius: 6px;
-  background-color: #FFFFFF;
-  color: #334155;
-  font-size: 0.78rem;
+  font-size: 12px;
+  font-weight: 600;
   cursor: pointer;
+}
+
+.manage-edit-btn {
+  border: 1px solid #cbd5e1;
+  background-color: #ffffff;
+  color: #1e293b;
 }
 
 .manage-edit-btn:hover {
-  background-color: #F8FAFC;
+  background-color: #f1f5f9;
+}
+
+.manage-cancel-btn {
+  border: 1px solid #e2e8f0;
+  background-color: #f8fafc;
+  color: #64748b;
 }
 
 .manage-delete-btn {
-  padding: 4px 10px;
-  border: 1px solid #FCA5A5;
-  border-radius: 6px;
-  background-color: #FFFFFF;
-  color: #DC2626;
-  font-size: 0.78rem;
-  cursor: pointer;
+  border: 1px solid #fecaca;
+  background-color: #fff5f5;
+  color: #dc2626;
 }
 
 .manage-delete-btn:hover {
-  background-color: #FEF2F2;
+  background-color: #fee2e2;
 }
 
-/* 빈 목록 및 로딩 안내 셀 */
-.manage-empty {
-  text-align: center;
-  padding: 28px 12px !important;
-  color: #94A3B8;
+/* 인라인 편집 입력 요소 */
+.manage-cell-input,
+.manage-cell-select {
+  height: 32px;
+  padding: 0 8px;
+  border: 1px solid #cbd5e1;
+  border-radius: 6px;
+  background-color: #ffffff;
+  font-size: 12px;
+}
+
+.manage-cell-input--num {
+  width: 90px;
+  text-align: right;
 }
