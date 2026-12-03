@@ -2,6 +2,7 @@
 *::before,
 *::after {
   box-sizing: border-box;
+  transition: background-color 0.18s ease, color 0.18s ease
 }
 main {
   display: flex;
@@ -51,7 +52,7 @@ main {
 .login .login-body {
   color: #000000;
   font-weight: 400;
-  width: 50%;
+  width: 40%;
 }
 .login .login-body h2 {
   font-weight: 600;

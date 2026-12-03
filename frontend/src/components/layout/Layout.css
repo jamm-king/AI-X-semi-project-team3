@@ -220,3 +220,17 @@
   width: 100%;
   min-height: 100%;
 }
+
+.layout .upload {
+  display: inline-block;
+  background-color: #ffffff;
+  color: #000000;
+  padding: 10px 20px;
+  border: 1px solid #d6d6d2;
+  border-radius: 10px;
+  transition: background-color 0.18s ease, color 0.18s ease, transform 0.12s ease;
+}
+
+.layout .upload:hover {
+  background-color: #f6f6f4;
+}
