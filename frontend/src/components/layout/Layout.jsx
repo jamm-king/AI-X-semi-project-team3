@@ -1,0 +1,26 @@
+import React from 'react';
+import Sidebar from './Sidebar';
+import Topbar from './Topbar';
+import './Layout.css'; // 통합 레이아웃 스타일 불러오기
+import { Outlet } from 'react-router-dom';
+
+const Layout = () => {
+  return (
+    <div className="layout">
+      {/* 좌측 사이드바 */}
+      <Sidebar />
+
+      {/* 우측 본문(상단바 + 페이지 내용) */}
+      <div className="layout-body">
+        <Topbar />
+        <main className="layout-main">
+          <div className="layout-content">
+            <Outlet /> {/* 페이지별 콘텐츠 렌더링 영역 */}
+          </div>
+        </main>
+      </div>
+    </div>
+  );
+};
+
+export default Layout;
