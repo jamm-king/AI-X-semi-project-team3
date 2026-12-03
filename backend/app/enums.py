@@ -25,3 +25,9 @@ class LogTarget(str, Enum):
     ORDER_PRODUCT = "order_product"
     OUTBOUND = "outbound"
     DEMAND = "demand"
+    UPLOAD = "upload"
+
+class UploadKind(str, Enum):
+    TRANSACTIONS = "거래내역"
+    PRODUCT_IMAGES = "상품이미지"
+    
