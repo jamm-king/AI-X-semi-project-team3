@@ -9,6 +9,7 @@ from sqlalchemy.orm import Session
 from config import settings
 from app.db import get_db
 from app.repositories import UserRepository
+from app.schemas import BaseResponse 
 
 SECRET_KEY = settings.SECRET_KEY
 ALGORITHM = settings.ALGORITHM
@@ -25,12 +26,6 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
-
-
-# Pydantic 스키마
-class BaseResponse(BaseModel):
-    model_config = ConfigDict(from_attributes=True)
-
 
 # 회원가입 / 로그인 입력 모델
 class UserCreate(BaseModel):
@@ -94,7 +89,7 @@ def verify_token(token: str) -> dict:
         raise HTTPException(status_code=401, detail="유효하지 않은 토큰입니다.")
 
 
-# 로그인 되었는지 안되었는지 검사
+# 로그인 되었는지 안되었는지 검사(현재 로그인한 사용자 전체 정보 객체 반환)
 def get_current_user(
     credentials: HTTPAuthorizationCredentials = Depends(security),
     user_repo: UserRepository = Depends(get_user_repo),
