@@ -10,7 +10,7 @@ from app.repositories import ProductRepository
 from app.schemas import ApiResponse, BaseResponse
 from app.services import ProductImageService
 from auth import get_current_user
-git status
+
 router = APIRouter(prefix="/product", tags=["Product"])
 
 
