@@ -14,6 +14,8 @@ import QtySimulation from './components/QtySimulation'
 import Main from './components/Main'
 import ProductManage from './components/manage/ProductManage'
 import Signup from './components/Signup'
+import SellerManage from './components/manage/SellerManage'
+import BuyerManage from './components/manage/BuyerManage'
 
 function App() {
   
@@ -31,6 +33,8 @@ function App() {
           <Route path="/inbounds" element={<InboundManage />} />
           <Route path="/outbounds" element={<OutboundManage />} />
           <Route path="/orders" element={<OrderManage />} />
+          <Route path="/sellers" element={<SellerManage />} />
+          <Route path="/buyers" element={<BuyerManage />} />
         </Route>
       </Routes>
     </BrowserRouter>
