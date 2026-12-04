@@ -1,7 +1,9 @@
 from sqlalchemy import func, or_, select
 from app.enums import LogTarget, LogType
-from app.models import Product
+from app.models import Demand, Inbound, OrderProduct, Outbound, Product
 from app.repositories.base import BaseRepository, Page
+
+RECORDS = ((Inbound, "입고"), (Outbound, "출고"), (OrderProduct, "주문"), (Demand, "수요 예측"))
 
 class ProductRepository(BaseRepository[Product]):
     model = Product
@@ -49,3 +51,18 @@ class ProductRepository(BaseRepository[Product]):
         if not obj.product_code:
             obj.product_code = self.next_code()
         return super().add(obj)
+
+    def delete(self, id: int) -> None:
+        product = self._get_or_raise(Product, id)
+        used = [
+            name
+            for model, name in RECORDS
+            if self.session.scalar(
+                select(func.count()).select_from(model).where(model.product_id == id)
+            )
+        ]
+        if used:
+            raise ValueError(
+                f"'{product.name}' 상품은 {' · '.join(used)} 기록이 있어 삭제할 수 없습니다."
+            )
+        super().delete(id)

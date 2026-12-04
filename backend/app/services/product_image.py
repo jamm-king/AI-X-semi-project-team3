@@ -10,11 +10,14 @@ class ProductImageService:
         self.uploader = uploader or get_uploader()
 
     def create(self, product: Product, data: bytes|None=None):
-        if not data: 
-            return self.products.add(product)
+        saved = product.id is not None
+        if not data:
+            return product if saved else self.products.add(product)
         key = self.uploader.upload(data)
-        product.image = key
         try:
+            if saved:
+                return self.products.set_image(product.id, key)
+            product.image = key
             return self.products.add(product)
         except Exception:
             self._discard(key)
