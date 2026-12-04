@@ -109,48 +109,46 @@ const SellerManage = () => {
       errorMsg={errorMsg}
     >
       <ManageForm onSubmit={handleCreate}>
-        <div className="manage-form-grid">
-          <FormField
-            label="매입처명"
-            htmlFor="seller-name"
-            className="manage-field--wide"
-          >
-            <input
-              id="seller-name"
-              type="text"
-              className="manage-input"
-              value={name}
-              onChange={(e) => setName(e.target.value)}
-            />
-          </FormField>
-          <FormField label="담당자" htmlFor="seller-manager" className="manage-field--narrow">
-            <input
-              id="seller-manager"
-              type="text"
-              className="manage-input"
-              value={manager}
-              onChange={(e) => setManager(e.target.value)}
-            />
-          </FormField>
-          <FormField label="연락처" htmlFor="seller-phone">
-            <input
-              id="seller-phone"
-              type="text"
-              className="manage-input"
-              value={phone}
-              onChange={(e) => setPhone(e.target.value)}
-            />
-          </FormField>
-          <FormField label="이메일" htmlFor="seller-email">
-            <input
-              id="seller-email"
-              type="text"
-              className="manage-input"
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-            />
-          </FormField>
-        </div>
+        <FormField
+          label="매입처명"
+          htmlFor="seller-name"
+          className="manage-field--wide"
+        >
+          <input
+            id="seller-name"
+            type="text"
+            className="manage-input"
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+          />
+        </FormField>
+        <FormField label="담당자" htmlFor="seller-manager" className="manage-field--narrow">
+          <input
+            id="seller-manager"
+            type="text"
+            className="manage-input"
+            value={manager}
+            onChange={(e) => setManager(e.target.value)}
+          />
+        </FormField>
+        <FormField label="연락처" htmlFor="seller-phone">
+          <input
+            id="seller-phone"
+            type="text"
+            className="manage-input"
+            value={phone}
+            onChange={(e) => setPhone(e.target.value)}
+          />
+        </FormField>
+        <FormField label="이메일" htmlFor="seller-email">
+          <input
+            id="seller-email"
+            type="text"
+            className="manage-input"
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+          />
+        </FormField>
       </ManageForm>
       <ManageTable
         title="매입처 목록"

@@ -178,89 +178,92 @@ const OrderManage = () => {
       description="주문 내역을 등록·수정·삭제한다"
       errorMsg={errorMsg}
     >
-      <ManageForm onSubmit={handleCreate}>
-        <div className="manage-form-grid">
-          <FormField label="주문일" htmlFor="order-date">
-            <input
-              id="order-date"
-              type="date"
-              className="manage-input"
-              value={date}
-              onChange={(e) => setDate(e.target.value)}
-            />
-          </FormField>
-          <FormField label="판매처" htmlFor="order-buyer">
-            <select
-              id="order-buyer"
-              className="manage-select"
-              value={buyerId}
-              onChange={(e) => setBuyerId(e.target.value)}
-            >
-              {buyerOptions}
-            </select>
-          </FormField>
-        </div>
-        <div className="order-details">
-          {orderDetails.map((orderDetail) => (
-            <div className="order-detail" key={orderDetail.key}>
-              <FormField
-                label="상품"
-                htmlFor={`order-product-${orderDetail.key}`}
-                className="manage-field--wide"
-              >
-                <select
-                  id={`order-product-${orderDetail.key}`}
-                  className="manage-select"
-                  value={orderDetail.productId}
-                  onChange={(e) =>
-                    updateOrderDetail(
-                      orderDetail.key,
-                      "productId",
-                      e.target.value,
-                    )
-                  }
-                  required
+      <ManageForm
+        onSubmit={handleCreate}
+        submitPlacement="footer"
+        details={
+          <div className="order-details">
+            {orderDetails.map((orderDetail) => (
+              <div className="order-detail" key={orderDetail.key}>
+                <FormField
+                  label="상품"
+                  htmlFor={`order-product-${orderDetail.key}`}
+                  className="manage-field--wide"
                 >
-                  <option value="">상품 선택</option>
-                  {productOptions}
-                </select>
-              </FormField>
-              <FormField
-                label="수량 (개)"
-                htmlFor={`order-qty-${orderDetail.key}`}
-                className="manage-field--narrow"
-              >
-                <input
-                  id={`order-qty-${orderDetail.key}`}
-                  type="number"
-                  min="1"
-                  className="manage-input"
-                  placeholder="200"
-                  value={orderDetail.qty}
-                  onChange={(e) =>
-                    updateOrderDetail(orderDetail.key, "qty", e.target.value)
-                  }
-                  required
-                />
-              </FormField>
-              <button
-                type="button"
-                className="order-detail-delete-btn"
-                onClick={() => removeOrderDetail(orderDetail.key)}
-                disabled={orderDetails.length === 1}
-              >
-                삭제
-              </button>
-            </div>
-          ))}
-          <button
-            type="button"
-            className="order-detail-add-btn"
-            onClick={addOrderDetail}
+                  <select
+                    id={`order-product-${orderDetail.key}`}
+                    className="manage-select"
+                    value={orderDetail.productId}
+                    onChange={(e) =>
+                      updateOrderDetail(
+                        orderDetail.key,
+                        "productId",
+                        e.target.value,
+                      )
+                    }
+                    required
+                  >
+                    <option value="">상품 선택</option>
+                    {productOptions}
+                  </select>
+                </FormField>
+                <FormField
+                  label="수량 (개)"
+                  htmlFor={`order-qty-${orderDetail.key}`}
+                  className="manage-field--narrow"
+                >
+                  <input
+                    id={`order-qty-${orderDetail.key}`}
+                    type="number"
+                    min="1"
+                    className="manage-input"
+                    placeholder="200"
+                    value={orderDetail.qty}
+                    onChange={(e) =>
+                      updateOrderDetail(orderDetail.key, "qty", e.target.value)
+                    }
+                    required
+                  />
+                </FormField>
+                <button
+                  type="button"
+                  className="order-detail-delete-btn"
+                  onClick={() => removeOrderDetail(orderDetail.key)}
+                  disabled={orderDetails.length === 1}
+                >
+                  삭제
+                </button>
+              </div>
+            ))}
+            <button
+              type="button"
+              className="order-detail-add-btn"
+              onClick={addOrderDetail}
+            >
+              + 상품 추가
+            </button>
+          </div>
+        }
+      >
+        <FormField label="주문일" htmlFor="order-date">
+          <input
+            id="order-date"
+            type="date"
+            className="manage-input"
+            value={date}
+            onChange={(e) => setDate(e.target.value)}
+          />
+        </FormField>
+        <FormField label="판매처" htmlFor="order-buyer">
+          <select
+            id="order-buyer"
+            className="manage-select"
+            value={buyerId}
+            onChange={(e) => setBuyerId(e.target.value)}
           >
-            + 상품 추가
-          </button>
-        </div>
+            {buyerOptions}
+          </select>
+        </FormField>
       </ManageForm>
       <ManageTable
         title="주문 내역"

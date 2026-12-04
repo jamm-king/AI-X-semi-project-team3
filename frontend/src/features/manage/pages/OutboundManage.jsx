@@ -197,84 +197,82 @@ const OutboundManage = () => {
       errorMsg={errorMsg}
     >
       <ManageForm onSubmit={handleCreate}>
-        <div className="manage-form-grid">
-          <FormField label="출고일" htmlFor="outbound-date">
-            <input
-              id="outbound-date"
-              type="date"
-              className="manage-input"
-              value={date}
-              onChange={(e) => setDate(e.target.value)}
-            />
-          </FormField>
+        <FormField label="출고일" htmlFor="outbound-date">
+          <input
+            id="outbound-date"
+            type="date"
+            className="manage-input"
+            value={date}
+            onChange={(e) => setDate(e.target.value)}
+          />
+        </FormField>
 
-          <FormField label="구분" htmlFor="outbound-type">
-            <select
-              id="outbound-type"
-              className="manage-select"
-              value={type}
-              onChange={(e) => handleTypeChange(e.target.value)}
-            >
-              <option value="SALE">판매</option>
-              <option value="OTHER">판매 외 출고</option>
-            </select>
-          </FormField>
-
-          <FormField
-            label="상품"
-            htmlFor="outbound-product"
-            className="manage-field--wide"
+        <FormField label="구분" htmlFor="outbound-type">
+          <select
+            id="outbound-type"
+            className="manage-select"
+            value={type}
+            onChange={(e) => handleTypeChange(e.target.value)}
           >
-            <select
-              id="outbound-product"
-              className="manage-select"
-              value={productId}
-              onChange={(e) => setProductId(e.target.value)}
-            >
-              {products.map((p) => (
-                <option key={p.id} value={p.id}>
-                  {p.code ? `${p.code} ${p.name}` : p.name}
+            <option value="SALE">판매</option>
+            <option value="OTHER">판매 외 출고</option>
+          </select>
+        </FormField>
+
+        <FormField
+          label="상품"
+          htmlFor="outbound-product"
+          className="manage-field--wide"
+        >
+          <select
+            id="outbound-product"
+            className="manage-select"
+            value={productId}
+            onChange={(e) => setProductId(e.target.value)}
+          >
+            {products.map((p) => (
+              <option key={p.id} value={p.id}>
+                {p.code ? `${p.code} ${p.name}` : p.name}
+              </option>
+            ))}
+          </select>
+        </FormField>
+
+        <FormField label="고객 (판매일 때)" htmlFor="outbound-buyer">
+          <select
+            id="outbound-buyer"
+            className="manage-select"
+            value={buyerId}
+            disabled={type !== "SALE"}
+            onChange={(e) => setBuyerId(e.target.value)}
+          >
+            {type !== "SALE" ? (
+              <option value="">해당 없음</option>
+            ) : (
+              buyers.map((b) => (
+                <option key={b.id} value={b.id}>
+                  {b.name}
                 </option>
-              ))}
-            </select>
-          </FormField>
+              ))
+            )}
+          </select>
+        </FormField>
 
-          <FormField label="고객 (판매일 때)" htmlFor="outbound-buyer">
-            <select
-              id="outbound-buyer"
-              className="manage-select"
-              value={buyerId}
-              disabled={type !== "SALE"}
-              onChange={(e) => setBuyerId(e.target.value)}
-            >
-              {type !== "SALE" ? (
-                <option value="">해당 없음</option>
-              ) : (
-                buyers.map((b) => (
-                  <option key={b.id} value={b.id}>
-                    {b.name}
-                  </option>
-                ))
-              )}
-            </select>
-          </FormField>
-
-          <FormField
-            label="수량 (개)"
-            htmlFor="outbound-qty"
-            className="manage-field--narrow"
-          >
-            <input
-              id="outbound-qty"
-              type="number"
-              min="1"
-              className="manage-input"
-              placeholder="120"
-              value={qty}
-              onChange={(e) => setQty(e.target.value)}
-            />
-          </FormField>
-        </div>
+        <FormField
+          label="수량 (개)"
+          htmlFor="outbound-qty"
+          className="manage-field--narrow"
+        >
+          <input
+            id="outbound-qty"
+            type="number"
+            min="1"
+            className="manage-input"
+            placeholder="120"
+            value={qty}
+            onChange={(e) => setQty(e.target.value)}
+          />
+        </FormField>
       </ManageForm>
       <ManageTable
         title="출고 내역"
