@@ -7,6 +7,7 @@ import FormField from "../components/FormField";
 import ManageTable from "../components/ManageTable";
 import RowActions from "../components/RowActions";
 import useManage from "../hooks/useManage";
+import useRowEdit from "../hooks/useRowEdit";
 
 const EMPTY_INBOUND_DATA = {
   inbounds: [],
@@ -50,8 +51,7 @@ const InboundManage = () => {
   const { inbounds, products, sellers } = items;
 
   // 행 수정 상태 (기본 읽기 전용 -> '수정' 클릭 시 해당 행만 편집)
-  const [editingId, setEditingId] = useState(null);
-  const [draft, setDraft] = useState(null);
+  const { draft, startEdit, updateDraft, resetEdit, isEditing } = useRowEdit();
 
   // 상단 신규 등록 전용 폼 상태
   const [date, setDate] = useState(today());
@@ -63,10 +63,6 @@ const InboundManage = () => {
 
   const findProduct = (id) => products.find((p) => Number(p.id) === Number(id));
   const findSeller = (id) => sellers.find((s) => Number(s.id) === Number(id));
-  const resetEdit = () => {
-    setEditingId(null);
-    setDraft(null);
-  };
 
   // 상단 폼: 신규 입고 등록 (POST /inbound)
   const handleCreate = async (e) => {
@@ -83,14 +79,13 @@ const InboundManage = () => {
   };
 
   // 행 '수정' 클릭 시 읽기 전용 -> 수정 상태로 전환
-  const startEdit = (row) => {
+  const handleEdit = (row) => {
     setErrorMsg("");
-    setEditingId(row.id);
-    setDraft({
-      date: row.date,
-      productId: row.productId,
-      sellerId: row.sellerId,
-      qty: row.qty,
+    startEdit(row.id, {
+      date: toDateInput(row.date),
+      productId: row.productId ?? row.product?.id ?? "",
+      sellerId: row.sellerId ?? row.seller?.id ?? "",
+      qty: row.qty ?? "",
     });
   };
 
@@ -118,7 +113,7 @@ const InboundManage = () => {
   const handleDelete = async (id) => {
     await execRequest(async () => {
       await api.delete(`/inbound/${id}`);
-      if (editingId === id) resetEdit();
+      if (isEditing(id)) resetEdit();
     }, "삭제에 실패했습니다.");
   };
 
@@ -211,27 +206,25 @@ const InboundManage = () => {
         emptyMessage="입고 내역이 없습니다."
       >
         {inbounds.map((row) => {
-          const isEditing = editingId === row.id && draft;
+          const editing = isEditing(row.id);
           const prodInfo =
             findProduct(
-              isEditing ? draft.productId : (row.productId ?? row.product?.id),
+              editing ? draft.productId : (row.productId ?? row.product?.id),
             ) || row.product;
           const sellInfo =
             findSeller(
-              isEditing ? draft.sellerId : (row.sellerId ?? row.seller?.id),
+              editing ? draft.sellerId : (row.sellerId ?? row.seller?.id),
             ) || row.seller;
 
           return (
             <tr key={row.id}>
               <td>
-                {isEditing ? (
+                {editing ? (
                   <input
                     type="date"
                     className="manage-cell-input"
                     value={draft.date}
-                    onChange={(e) =>
-                      setDraft({ ...draft, date: e.target.value })
-                    }
+                    onChange={(e) => updateDraft("date", e.target.value)}
                   />
                 ) : (
                   toDateInput(row.date)
@@ -239,12 +232,12 @@ const InboundManage = () => {
               </td>
               <td>{prodInfo?.code ?? "-"}</td>
               <td>
-                {isEditing ? (
+                {editing ? (
                   <select
                     className="manage-cell-select"
                     value={draft.productId}
                     onChange={(e) =>
-                      setDraft({ ...draft, productId: e.target.value })
+                      updateDraft("productId", e.target.value)
                     }
                   >
                     {productOptions}
@@ -255,12 +248,12 @@ const InboundManage = () => {
               </td>
               {
                 <td>
-                  {isEditing ? (
+                  {editing ? (
                     <select
                       className="manage-cell-select"
                       value={draft.sellerId}
                       onChange={(e) =>
-                        setDraft({ ...draft, sellerId: e.target.value })
+                        updateDraft("sellerId", e.target.value)
                       }
                     >
                       {sellerOptions}
@@ -271,15 +264,13 @@ const InboundManage = () => {
                 </td>
               }
               <td className="text-right manage-qty-cell">
-                {isEditing ? (
+                {editing ? (
                   <input
                     type="number"
                     min="1"
                     className="manage-cell-input manage-cell-input--num"
                     value={draft.qty}
-                    onChange={(e) =>
-                      setDraft({ ...draft, qty: e.target.value })
-                    }
+                    onChange={(e) => updateDraft("qty", e.target.value)}
                   />
                 ) : (
                   `${Number(row.qty ?? 0).toLocaleString()}개`
@@ -287,8 +278,8 @@ const InboundManage = () => {
               </td>
               <td className="text-center">
                 <RowActions
-                  isEditing={isEditing}
-                  onEdit={() => startEdit(row)}
+                  isEditing={editing}
+                  onEdit={() => handleEdit(row)}
                   onSave={() => saveEdit(row)}
                   onCancel={resetEdit}
                   onDelete={() => handleDelete(row.id)}
