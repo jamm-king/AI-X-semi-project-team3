@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from "react";
+import { useState } from "react";
 import { api } from "../../api/axios"; // axios 인스턴스 (요청 인터셉터가 Access Token 자동 첨부)
 import "./Manage.css"; // 공통 관리 페이지 스타일
 import ManageLayout from "./ManageLayout";
@@ -6,8 +6,30 @@ import ManageForm from "./ManageForm";
 import FormField from "./FormField";
 import ManageTable from "./ManageTable";
 import RowActions from "./RowActions";
+import useManage from "../../hooks/manage/useManage";
 
-const PAGE_SIZE = 20;
+const EMPTY_INBOUND_DATA = {
+  inbounds: [],
+  products: [],
+  sellers: [],
+};
+
+async function fetchInboundData(page, pageSize) {
+  const [inbRes, prodRes, sellRes] = await Promise.all([
+    api.get("/inbound", { params: { page, size: pageSize } }),
+    api.get("/product", { params: { page: 0, size: 100 } }),
+    api.get("/seller", { params: { page: 0, size: 100 } }),
+  ]);
+
+  if (![inbRes.data, prodRes.data, sellRes.data].every(Array.isArray)) {
+    throw new Error("입고 조회 응답 형식이 올바르지 않습니다.");
+  }
+  return {
+    inbounds: sortDesc(inbRes.data),
+    products: prodRes.data,
+    sellers: sellRes.data,
+  };
+}
 
 const today = () => new Date().toISOString().slice(0, 10);
 const toDateInput = (v) => (v ? String(v).slice(0, 10) : today());
@@ -20,11 +42,12 @@ const isValidInput = (d, pId, q) =>
   Boolean(d) && Boolean(pId) && Number.isFinite(Number(q)) && Number(q) > 0;
 
 const InboundManage = () => {
-  const [inbounds, setInbounds] = useState([]);
-  const [products, setProducts] = useState([]);
-  const [sellers, setSellers] = useState([]);
-  const [page, setPage] = useState(0);
-  const [errorMsg, setErrorMsg] = useState("");
+  const { items, page, setPage, pageSize, errorMsg, setErrorMsg, execRequest } =
+    useManage({
+      fetchData: fetchInboundData,
+      emptyData: EMPTY_INBOUND_DATA,
+    });
+  const { inbounds, products, sellers } = items;
 
   // 행 수정 상태 (기본 읽기 전용 -> '수정' 클릭 시 해당 행만 편집)
   const [editingId, setEditingId] = useState(null);
@@ -32,8 +55,10 @@ const InboundManage = () => {
 
   // 상단 신규 등록 전용 폼 상태
   const [date, setDate] = useState(today());
-  const [productId, setProductId] = useState("");
-  const [sellerId, setSellerId] = useState("");
+  const [selectedProductId, setSelectedProductId] = useState(null);
+  const [selectedSellerId, setSelectedSellerId] = useState(null);
+  const productId = selectedProductId ?? String(products[0]?.id ?? "");
+  const sellerId = selectedSellerId ?? String(sellers[0]?.id ?? "");
   const [qty, setQty] = useState("");
 
   const findProduct = (id) => products.find((p) => Number(p.id) === Number(id));
@@ -43,65 +68,13 @@ const InboundManage = () => {
     setDraft(null);
   };
 
-  // 목업 모드면 로컬 실행, 아니면 실제 API 요청 후 목록 갱신
-  const execRequest = async (apiFn, failText) => {
-    setErrorMsg("");
-    try {
-      await apiFn();
-      await loadData();
-    } catch {
-      setErrorMsg(failText);
-    }
-  };
-
-  // 입고·상품·매입처 목록 조회
-  const loadData = useCallback(async () => {
-    setErrorMsg("");
-    try {
-      const [inbRes, prodRes, sellRes] = await Promise.all([
-        api.get("/inbound", { params: { page, size: PAGE_SIZE } }),
-        api.get("/product", { params: { page: 0, size: 100 } }),
-        api.get("/seller", { params: { page: 0, size: 100 } }),
-      ]);
-      const inbList = inbRes.data;
-      const prodList = prodRes.data;
-      const sellList = sellRes.data;
-      if (
-        !Array.isArray(inbList) ||
-        !Array.isArray(prodList) ||
-        !Array.isArray(sellList)
-      ) {
-        throw new Error("배열 형식 응답 아님");
-      }
-      setInbounds(sortDesc(inbList));
-      setProducts(prodList);
-      setSellers(sellList);
-      if (prodList[0]) setProductId((prev) => prev || String(prodList[0].id));
-      if (sellList[0]) setSellerId((prev) => prev || String(sellList[0].id));
-    } catch {
-      setErrorMsg("데이터를 불러오지 못했습니다.");
-    }
-  }, [page]);
-
-  useEffect(() => {
-    loadData();
-  }, [loadData]);
-
   // 상단 폼: 신규 입고 등록 (POST /inbound)
   const handleCreate = async (e) => {
     e.preventDefault();
     if (!isValidInput(date, productId, qty)) {
       return setErrorMsg("입고일, 상품, 수량을 올바르게 입력하세요.");
     }
-    const numQty = Number(qty);
-    const prodId = Number(productId);
-    const sellId = Number(sellerId || sellers[0]?.id || 1);
-    const payload = {
-      date: `${date}T00:00:00`,
-      productId: prodId,
-      sellerId: sellId,
-      qty: numQty,
-    };
+    const payload = { date, productId, sellerId, qty };
 
     await execRequest(async () => {
       await api.post("/inbound", { data: payload });
@@ -114,10 +87,10 @@ const InboundManage = () => {
     setErrorMsg("");
     setEditingId(row.id);
     setDraft({
-      date: toDateInput(row.date),
-      productId: String(row.productId ?? row.product?.id ?? ""),
-      sellerId: String(row.sellerId ?? row.seller?.id ?? sellers[0]?.id ?? "1"),
-      qty: String(row.qty ?? ""),
+      date: row.date,
+      productId: row.productId,
+      sellerId: row.sellerId,
+      qty: row.qty,
     });
   };
 
@@ -127,15 +100,12 @@ const InboundManage = () => {
     if (!isValidInput(draft.date, draft.productId, draft.qty)) {
       return setErrorMsg("수정할 값을 확인하세요.");
     }
-    const numQty = Number(draft.qty);
-    const prodId = Number(draft.productId);
-    const sellId = Number(draft.sellerId || 1);
     const payload = {
       id: row.id,
-      date: `${draft.date}T00:00:00`,
-      productId: prodId,
-      sellerId: sellId,
-      qty: numQty,
+      date: draft.date,
+      productId: draft.productId,
+      sellerId: draft.sellerId,
+      qty: draft.qty,
     };
 
     await execRequest(async () => {
@@ -189,12 +159,16 @@ const InboundManage = () => {
               onChange={(e) => setDate(e.target.value)}
             />
           </FormField>
-          <FormField label="상품" htmlFor="inbound-product" className="manage-field--wide">
+          <FormField
+            label="상품"
+            htmlFor="inbound-product"
+            className="manage-field--wide"
+          >
             <select
               id="inbound-product"
               className="manage-select"
               value={productId}
-              onChange={(e) => setProductId(e.target.value)}
+              onChange={(e) => setSelectedProductId(e.target.value)}
             >
               <option value="">상품 선택</option>
               {productOptions}
@@ -205,12 +179,16 @@ const InboundManage = () => {
               id="inbound-seller"
               className="manage-select"
               value={sellerId}
-              onChange={(e) => setSellerId(e.target.value)}
+              onChange={(e) => setSelectedSellerId(e.target.value)}
             >
               {sellerOptions}
             </select>
           </FormField>
-          <FormField label="수량" htmlFor="inbound-qty" className="manage-field--narrow">
+          <FormField
+            label="수량"
+            htmlFor="inbound-qty"
+            className="manage-field--narrow"
+          >
             <input
               id="inbound-qty"
               type="number"
@@ -229,7 +207,7 @@ const InboundManage = () => {
         columns={columns}
         page={page}
         onPageChange={setPage}
-        hasNext={inbounds.length === PAGE_SIZE}
+        hasNext={inbounds.length === pageSize}
         emptyMessage="입고 내역이 없습니다."
       >
         {inbounds.map((row) => {
@@ -275,7 +253,7 @@ const InboundManage = () => {
                   (prodInfo?.name ?? "-")
                 )}
               </td>
-              {(
+              {
                 <td>
                   {isEditing ? (
                     <select
@@ -291,7 +269,7 @@ const InboundManage = () => {
                     (sellInfo?.name ?? "-")
                   )}
                 </td>
-              )}
+              }
               <td className="text-right manage-qty-cell">
                 {isEditing ? (
                   <input
