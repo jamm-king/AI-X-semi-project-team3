@@ -1,19 +1,14 @@
 from typing import Annotated
 from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile, status
 from pydantic import BaseModel, Field
-from sqlalchemy.orm import Session
 
-# DB경로확인
-from app.db_ import get_db
-from app.models_ import Product
-from app.repositories import ProductRepository
+from app.models import Product
 from app.schemas import ApiResponse, BaseResponse
 from app.services import ProductImageService
-from app.routers.auth import get_current_user
+from app.routers.deps import ProductRepoDep
 
 # 상품
 router = APIRouter(prefix="/product", tags=["Product"])
-
 
 # 응답스키마
 class ProductResponse(BaseResponse):
@@ -36,17 +31,6 @@ class ProductCreate(BaseModel):
 class ProductUpdate(ProductCreate):
     # 필수 값 (값을 안 넣으면 에러 발생)
     id: int = Field(..., description="수정할 상품 ID")
-
-
-# 의존성 주입(DB 연결 세션과 현재 로그인한 사용자 id값만 반환)
-def get_repo(
-    db: Session = Depends(get_db),
-    current_user=Depends(get_current_user),
-) -> ProductRepository:
-    return ProductRepository(session=db, user_id=current_user.id)
-
-
-ProductRepoDep = Annotated[ProductRepository, Depends(get_repo)]
 
 
 # ProductRepository의 결과를 다시 ProductImageService에 넘겨 객체생성
@@ -115,7 +99,6 @@ async def create_product(
         data=to_product_response(new_product, image_service),
     )
 
-
 # 상품목록 전체조회 (GET /product)
 @router.get("", response_model=ApiResponse[list[ProductResponse]])
 def get_products(image_service: ImageServiceDep):
@@ -126,8 +109,7 @@ def get_products(image_service: ImageServiceDep):
         data=result,
     )
 
-
-# 상품 상세(단건) 조회 (GET /product/{productId})
+# 상품(단건) 조회 (GET /product/{productId})
 @router.get("/{productId}", response_model=ApiResponse[ProductResponse])
 def get_product(productId: int, image_service: ImageServiceDep):
     product = image_service.products.get(productId)
@@ -152,7 +134,7 @@ async def update_product(
     ),
 ):
     repo = image_service.products
-    # 수정할 상품의 id로 DB에서 기존 상품을 가져옴
+    # 수정할 주문이 실제로 있는지 먼저 확인 (404 처리)
     existing_product = repo.get(product_data.id)
     if not existing_product:
         raise HTTPException(

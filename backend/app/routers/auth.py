@@ -7,7 +7,7 @@ from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from pydantic import BaseModel, ConfigDict, EmailStr, Field
 from sqlalchemy.orm import Session
 from config import settings
-from backend.app.db_ import get_db
+from app.db import get_db
 from app.repositories import UserRepository
 from app.schemas import BaseResponse 
 
