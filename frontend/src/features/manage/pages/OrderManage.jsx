@@ -1,10 +1,17 @@
-import React, { useCallback, useEffect, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import { api } from "../../../api/axios";
 import "../Manage.css";
 import "./Order.css";
+import ManageLayout from "../components/ManageLayout";
+import ManageForm from "../components/ManageForm";
+import FormField from "../components/FormField";
+import ManageTable from "../components/ManageTable";
+import RowActions from "../components/RowActions";
+import useManage from "../hooks/useManage";
+import useRowEdit from "../hooks/useRowEdit";
+import { fetchManageList } from "../api/fetchManageList";
 
-const PAGE_SIZE = 20;
-
+const EMPTY_DATA = { orders: [], products: [], buyers: [] };
 const today = () => new Date().toISOString().slice(0, 10);
 const toDateInput = (v) => (v ? String(v).slice(0, 10) : today());
 const sortDesc = (list) =>
@@ -12,105 +19,79 @@ const sortDesc = (list) =>
     (a, b) =>
       String(b.date).localeCompare(String(a.date)) || (b.id || 0) - (a.id || 0),
   );
-const isValidInput = (d, bId, ods) => {
-  if (!(d && bId)) return false;
-  ods.forEach((od) => {
-    const pId = od.productId;
-    const q = od.qty;
-    if (!(pId && Number.isFinite(q) && q > 0)) return false;
+const isValidInput = (date, buyerId, details) =>
+  Boolean(date && buyerId && details.length) &&
+  details.every(
+    (detail) =>
+      detail.productId &&
+      Number.isInteger(Number(detail.qty)) &&
+      Number(detail.qty) > 0,
+  );
+
+const COLUMNS = [
+  { key: "주문일", label: "주문일" },
+  { key: "판매처", label: "판매처" },
+  { key: "상품", label: "상품" },
+  { key: "수량", label: "수량", className: "text-right" },
+  { key: "관리", label: "관리", className: "text-center" },
+];
+
+async function fetchData(page, pageSize) {
+  const [orders, products, buyers] = await Promise.all([
+    fetchManageList("/order", page + 1, pageSize),
+    fetchManageList("/product", 1, 100),
+    fetchManageList("/buyer", 1, 100),
+  ]);
+  const normalizedOrders = orders.map((order) => {
+    const details = order.orderDetails ?? order.items ?? [order];
+    return {
+      id: order.id,
+      date: order.date ?? order.order_date,
+      buyerId: order.buyerId ?? order.buyer_id ?? order.buyer?.id,
+      buyer: order.buyer,
+      orderDetails: details.map((detail) => ({
+        id: detail === order ? undefined : detail.id,
+        productId: detail.productId ?? detail.product_id ?? detail.product?.id,
+        product: detail.product,
+        qty: detail.qty ?? detail.order_qty,
+      })),
+    };
   });
-  return true;
-};
+  return { orders: sortDesc(normalizedOrders), products, buyers };
+}
 
 const OrderManage = () => {
-  const [orders, setOrders] = useState([]);
-  const [buyers, setBuyers] = useState([]);
-  const [products, setProducts] = useState([]);
-  const [page, setPage] = useState(0);
-  const [errorMsg, setErrorMsg] = useState("");
-
-  const [editingId, setEditingId] = useState(null);
-  const [draft, setDraft] = useState(null);
-
+  const { items, page, setPage, pageSize, errorMsg, setErrorMsg, execRequest } =
+    useManage({ fetchData, emptyData: EMPTY_DATA });
+  const { orders, products, buyers } = items;
+  const { draft, startEdit, updateDraft, resetEdit, isEditing } = useRowEdit();
   const [date, setDate] = useState(today());
-  const [buyerId, setBuyerId] = useState(null);
-  const [orderDetails, setOrderDetails] = useState([]);
-  const [productId, setProductId] = useState(null);
-  const [qty, setQty] = useState(0);
-  const [orderDetailId, setOrderDetailId] = useState(0);
+  const [selectedBuyer, setBuyerId] = useState(null);
+  const buyerId = selectedBuyer ?? buyers[0]?.id ?? "";
+  const nextDetailKey = useRef(1);
+  const [orderDetails, setOrderDetails] = useState([
+    { key: 0, productId: "", qty: "" },
+  ]);
 
-  const addOrderDetail = () => {
-    setOrderDetailId((prev) => prev + 1);
-    setOrderDetails((prev) => [
-      ...prev,
-      { id: orderDetailId, productId: "", qty: "" },
-    ]);
-  };
-  const updateOrderDetail = (id, field, value) => {
-    setOrderDetails((prev) => {
-      prev.map((orderDetail) => {
-        orderDetail.id === id
-          ? { ...orderDetail, [field]: value }
-          : orderDetail;
-      });
-    });
-  };
-  const removeOrderDetail = (id) => {
-    setOrderDetails((prev) => {
-      prev.filter((orderDetail) => orderDetail.id !== id);
-    });
-  };
+  function addOrderDetail() {
+    const detail = { key: nextDetailKey.current++, productId: "", qty: "" };
+    setOrderDetails((prev) => [...prev, detail]);
+  }
+
+  function updateOrderDetail(key, field, value) {
+    setOrderDetails((prev) =>
+      prev.map((detail) =>
+        detail.key === key ? { ...detail, [field]: value } : detail,
+      ),
+    );
+  }
+
+  function removeOrderDetail(key) {
+    setOrderDetails((prev) => prev.filter((detail) => detail.key !== key));
+  }
 
   const findProduct = (id) => products.find((p) => Number(p.id) === Number(id));
   const findBuyer = (id) => buyers.find((b) => Number(b.id) === Number(id));
-  const resetEdit = () => {
-    setEditingId(null);
-    setDraft(null);
-  };
-
-  const execRequest = async (apiFn, failText) => {
-    setErrorMsg("");
-    try {
-      await apiFn();
-      await loadData();
-    } catch {
-      setErrorMsg(failText);
-    }
-  };
-
-  const loadData = useCallback(async () => {
-    setErrorMsg("");
-    try {
-      const [orderRes, productRes, buyerRes] = await Promise.all([
-        api.get("/order", { params: { page, size: PAGE_SIZE } }),
-        api.get("/product", { params: { page: 0, size: 100 } }),
-        api.get("/buyer", { params: { page: 0, size: 100 } }),
-      ]);
-      const orderList = orderRes.data?.data ?? orderRes.data;
-      const productList = productRes.data?.data ?? productRes.data;
-      const buyerList = buyerRes.data?.data ?? buyerRes.data;
-      if (
-        !Array.isArray(orderList) ||
-        !Array.isArray(productList) ||
-        !Array.isArray(sellerList)
-      ) {
-        throw new Error("배열 형식 응답 아님");
-      }
-      setOrders(sortDesc(orderList));
-      setProducts(productList);
-      setBuyers(buyerList);
-      if (prodList[0]) setProductId((prev) => prev || prodList[0].id);
-      if (buyerList[0]) setBuyerId((prev) => prev || buyerList[0].id);
-    } catch {
-      setErrorMsg("데이터를 불러오지 못했습니다.");
-    }
-  }, [page]);
-
-  useEffect(() => {
-    loadData();
-    addOrderDetail();
-  }, [loadData]);
-
   const handleCreate = async (e) => {
     e.preventDefault();
     if (!isValidInput(date, buyerId, orderDetails)) {
@@ -118,23 +99,27 @@ const OrderManage = () => {
     }
     const payload = {
       date,
-      buyerId,
-      orderDetails,
+      buyerId: Number(buyerId),
+      orderDetails: orderDetails.map((detail) => ({
+        productId: Number(detail.productId),
+        qty: Number(detail.qty),
+      })),
     };
 
     await execRequest(async () => {
       await api.post("/order", { data: payload });
-      setQty("");
+      setOrderDetails([
+        { key: nextDetailKey.current++, productId: "", qty: "" },
+      ]);
     }, "등록에 실패했습니다.");
   };
 
-  const startEdit = (row) => {
+  const handleEdit = (row) => {
     setErrorMsg("");
-    setEditingId(row.id);
-    setDraft({
+    startEdit(row.id, {
       date: toDateInput(row.date),
       buyerId: row.buyerId,
-      orderDetails: row.orderDetails,
+      orderDetails: row.orderDetails.map((detail) => ({ ...detail })),
     });
   };
 
@@ -146,7 +131,12 @@ const OrderManage = () => {
     const payload = {
       id: row.id,
       date: `${draft.date}T00:00:00`,
-      orderDetails: draft.orderDetails,
+      buyerId: Number(draft.buyerId),
+      orderDetails: draft.orderDetails.map((detail) => ({
+        id: detail.id,
+        productId: Number(detail.productId),
+        qty: Number(detail.qty),
+      })),
     };
 
     await execRequest(async () => {
@@ -157,8 +147,8 @@ const OrderManage = () => {
 
   const handleDelete = async (id) => {
     await execRequest(async () => {
-      await api.delete(`/outbound/${id}`);
-      if (editingId === id) resetEdit();
+      await api.delete(`/order/${id}`);
+      if (isEditing(id)) resetEdit();
     }, "삭제에 실패했습니다.");
   };
 
@@ -173,48 +163,58 @@ const OrderManage = () => {
     </option>
   ));
 
+  function updateDetailDraft(index, field, value) {
+    updateDraft(
+      "orderDetails",
+      draft.orderDetails.map((detail, i) =>
+        i === index ? { ...detail, [field]: value } : detail,
+      ),
+    );
+  }
+
   return (
-    <section className="manage-page">
-      <div className="manage-header">
-        <h2 className="manage-title">주문 관리</h2>
-        <p className="manage-desc">주문 내역을 등록·수정·삭제한다</p>
-      </div>
-
-      {errorMsg && <div className="manage-alert">{errorMsg}</div>}
-
-      <form className="manage-form-card" onSubmit={handleCreate}>
+    <ManageLayout
+      title="주문 관리"
+      description="주문 내역을 등록·수정·삭제한다"
+      errorMsg={errorMsg}
+    >
+      <ManageForm onSubmit={handleCreate}>
         <div className="manage-form-grid">
-          <div className="manage-field">
-            <label className="manage-label">주문일</label>
+          <FormField label="주문일" htmlFor="order-date">
             <input
+              id="order-date"
               type="date"
               className="manage-input"
               value={date}
               onChange={(e) => setDate(e.target.value)}
             />
-          </div>
-          <div className="manage-field">
-            <label className="manage-label">판매처</label>
+          </FormField>
+          <FormField label="판매처" htmlFor="order-buyer">
             <select
+              id="order-buyer"
               className="manage-select"
               value={buyerId}
               onChange={(e) => setBuyerId(e.target.value)}
             >
               {buyerOptions}
             </select>
-          </div>
+          </FormField>
         </div>
         <div className="order-details">
           {orderDetails.map((orderDetail) => (
-            <div className="order-detail" key={orderDetail.id}>
-              <div className="manage-field manage-field--wide">
-                <label className="manage-label">상품</label>
+            <div className="order-detail" key={orderDetail.key}>
+              <FormField
+                label="상품"
+                htmlFor={`order-product-${orderDetail.key}`}
+                className="manage-field--wide"
+              >
                 <select
+                  id={`order-product-${orderDetail.key}`}
                   className="manage-select"
                   value={orderDetail.productId}
                   onChange={(e) =>
                     updateOrderDetail(
-                      orderDetail.id,
+                      orderDetail.key,
                       "productId",
                       e.target.value,
                     )
@@ -224,25 +224,29 @@ const OrderManage = () => {
                   <option value="">상품 선택</option>
                   {productOptions}
                 </select>
-              </div>
-              <div className="manage-field manage-field--narrow">
-                <label className="manage-label">수량 (개)</label>
+              </FormField>
+              <FormField
+                label="수량 (개)"
+                htmlFor={`order-qty-${orderDetail.key}`}
+                className="manage-field--narrow"
+              >
                 <input
+                  id={`order-qty-${orderDetail.key}`}
                   type="number"
                   min="1"
                   className="manage-input"
                   placeholder="200"
                   value={orderDetail.qty}
                   onChange={(e) =>
-                    updateOrderDetail(orderDetail.id, "qty", e.target.value)
+                    updateOrderDetail(orderDetail.key, "qty", e.target.value)
                   }
                   required
                 />
-              </div>
+              </FormField>
               <button
                 type="button"
                 className="order-detail-delete-btn"
-                onClick={() => removeOrderDetail(orderDetail.id)}
+                onClick={() => removeOrderDetail(orderDetail.key)}
                 disabled={orderDetails.length === 1}
               >
                 삭제
@@ -257,118 +261,113 @@ const OrderManage = () => {
             + 상품 추가
           </button>
         </div>
-        <div className="manage-actions">
-          <button type="submit" className="manage-submit-btn">
-            등록
-          </button>
-        </div>
-      </form>
+      </ManageForm>
+      <ManageTable
+        title="주문 내역"
+        columns={COLUMNS}
+        count={orders.length}
+        page={page}
+        onPageChange={setPage}
+        hasNext={orders.length === pageSize}
+        emptyMessage="주문 내역이 없습니다."
+      >
+        {orders.map((order) => {
+          const buyer = findBuyer(order.buyerId) ?? order.buyer;
+          const editing = isEditing(order.id);
+          const details = editing ? draft.orderDetails : order.orderDetails;
 
-      <div className="manage-list-card">
-        <div className="manage-list-header">
-          <div>
-            <h3 className="manage-list-title">주문 내역</h3>
-            <span className="manage-list-count">총 {orders.length}건</span>
-          </div>
-          <div className="manage-pagination">
-            <button
-              type="button"
-              className="manage-page-btn"
-              disabled={page === 0}
-              onClick={() => setPage((p) => Math.max(0, p - 1))}
-            >
-              이전
-            </button>
-            <span className="manage-page-info">{page + 1} 페이지</span>
-            <button
-              type="button"
-              className="manage-page-btn"
-              disabled={orders.length < PAGE_SIZE}
-              onClick={() => setPage((p) => p + 1)}
-            >
-              다음
-            </button>
-          </div>
-        </div>
+          return details.map((detail, index) => {
+            const product = findProduct(detail.productId) ?? detail.product;
+            const isFirst = index === 0;
 
-        <div className="manage-table-wrap">
-          <table className="manage-table">
-            <thead>
-              <tr>
-                <th>주문일</th>
-                <th>판매처</th>
-                <th>상품</th>
-                <th className="text-right">수량</th>
-                <th className="text-center">관리</th>
-              </tr>
-            </thead>
-            <tbody>
-              {orders.length === 0 ? (
-                <tr>
-                  <td colSpan={5} className="manage-empty">
-                    주문 내역이 없습니다.
+            return (
+              <tr key={`${order.id}-${detail.id ?? index}`}>
+                {isFirst && (
+                  <>
+                    <td rowSpan={details.length}>
+                      {editing ? (
+                        <input
+                          className="manage-cell-input"
+                          type="date"
+                          aria-label="주문일"
+                          value={draft.date}
+                          onChange={(e) => updateDraft("date", e.target.value)}
+                        />
+                      ) : (
+                        toDateInput(order.date)
+                      )}
+                    </td>
+
+                    <td rowSpan={details.length}>
+                      {editing ? (
+                        <select
+                          className="manage-cell-select"
+                          aria-label="판매처"
+                          value={draft.buyerId}
+                          onChange={(e) =>
+                            updateDraft("buyerId", e.target.value)
+                          }
+                        >
+                          {buyerOptions}
+                        </select>
+                      ) : (
+                        (buyer?.name ?? "-")
+                      )}
+                    </td>
+                  </>
+                )}
+
+                <td>
+                  {editing ? (
+                    <select
+                      className="manage-cell-select"
+                      aria-label="상품"
+                      value={detail.productId}
+                      onChange={(e) =>
+                        updateDetailDraft(index, "productId", e.target.value)
+                      }
+                    >
+                      {productOptions}
+                    </select>
+                  ) : (
+                    (product?.name ?? "-")
+                  )}
+                </td>
+
+                <td className="text-right manage-qty-cell">
+                  {editing ? (
+                    <input
+                      className="manage-cell-input manage-cell-input--num"
+                      type="number"
+                      min="1"
+                      aria-label="수량"
+                      value={detail.qty}
+                      onChange={(e) =>
+                        updateDetailDraft(index, "qty", e.target.value)
+                      }
+                    />
+                  ) : (
+                    `${Number(detail.qty).toLocaleString()}개`
+                  )}
+                </td>
+
+                {isFirst && (
+                  <td rowSpan={details.length} className="text-center">
+                    <RowActions
+                      isEditing={editing}
+                      onEdit={() => handleEdit(order)}
+                      onSave={() => saveEdit(order)}
+                      onCancel={resetEdit}
+                      onDelete={() => handleDelete(order.id)}
+                    />
                   </td>
-                </tr>
-              ) : (
-                orders.map((order) => {
-                  const buyer = findBuyer(order.buyerId);
-                  const details = order.orderDetails;
-
-                  return details.map((detail, index) => {
-                    const product = findProduct(detail.productId);
-                    const isFirst = index === 0;
-
-                    return (
-                      <tr key={`${order.id}-${detail.id}`}>
-                        {isFirst && (
-                          <>
-                            <td rowSpan={details.length}>
-                              {toDateInput(order.date)}
-                            </td>
-
-                            <td rowSpan={details.length}>
-                              {buyer?.name ?? "-"}
-                            </td>
-                          </>
-                        )}
-
-                        <td>{product?.name ?? "-"}</td>
-
-                        <td className="text-right manage-qty-cell">
-                          {Number(detail.qty).toLocaleString()}개
-                        </td>
-
-                        {isFirst && (
-                          <td rowSpan={details.length} className="text-center">
-                            <div className="manage-row-actions">
-                              <button
-                                type="button"
-                                className="manage-edit-btn"
-                                onClick={() => startEdit(order)}
-                              >
-                                수정
-                              </button>
-
-                              <button
-                                type="button"
-                                className="manage-delete-btn"
-                                onClick={() => handleDelete(order.id)}
-                              >
-                                삭제
-                              </button>
-                            </div>
-                          </td>
-                        )}
-                      </tr>
-                    );
-                  });
-                })
-              )}
-            </tbody>
-          </table>
-        </div>
-      </div>
-    </section>
+                )}
+              </tr>
+            );
+          });
+        })}
+      </ManageTable>
+    </ManageLayout>
   );
 };
 
