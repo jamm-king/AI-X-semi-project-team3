@@ -5,7 +5,7 @@ const ManageLayout = ({ title, description, errorMsg, children }) => {
     <section className="manage-page">
       <div className="manage-header">
         <h2 className="manage-title">{title}</h2>
-        <p classname="manage-desc">{description}</p>
+        <p className="manage-desc">{description}</p>
       </div>
 
       {errorMsg && <div className="manage-alert">{errorMsg}</div>}
