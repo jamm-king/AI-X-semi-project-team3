@@ -54,7 +54,3 @@
   opacity: 0.45;
   cursor: not-allowed;
 }
-.manage-form-card > .manage-actions {
-  justify-content: flex-end;
-  margin-top: 18px;
-}

@@ -1,15 +1,21 @@
-import React from "react";
+const ManageForm = ({ onSubmit, children, details, submitPlacement = "inline" }) => {
+  const isFooter = submitPlacement === "footer";
+  const actions = (
+    <div className={isFooter ? "manage-actions manage-actions--footer" : "manage-actions"}>
+      <button type="submit" className="manage-submit-btn">
+        등록
+      </button>
+    </div>
+  );
 
-const ManageForm = ({ onSubmit, children }) => {
   return (
     <form className="manage-form-card" onSubmit={onSubmit}>
-      {children}
-
-      <div className="manage-actions">
-        <button type="submit" className="manage-submit-btn">
-          등록
-        </button>
+      <div className="manage-form-grid">
+        {children}
+        {!isFooter && actions}
       </div>
+      {details}
+      {isFooter && actions}
     </form>
   );
 };

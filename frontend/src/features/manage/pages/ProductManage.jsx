@@ -180,77 +180,75 @@ const ProductManage = () => {
       errorMsg={errorMsg}
     >
       <ManageForm onSubmit={handleCreate}>
-        <div className="manage-form-grid">
-          <FormField label="이미지 (선택)" htmlFor="product-image">
-            <div className="manage-img-picker">
-              {imagePreview ? (
-                <img
-                  src={imagePreview}
-                  alt="상품 미리보기"
-                  className="manage-thumb"
-                />
-              ) : (
-                <span className="manage-thumb-placeholder">사진</span>
-              )}
-              <button
-                type="button"
-                className="manage-file-btn"
-                onClick={() => createFileRef.current?.click()}
-              >
-                이미지 선택
-              </button>
-              <input
-                id="product-image"
-                ref={createFileRef}
-                type="file"
-                accept="image/*"
-                style={{ display: "none" }}
-                onChange={handleCreateFile}
+        <FormField label="이미지 (선택)" htmlFor="product-image">
+          <div className="manage-img-picker">
+            {imagePreview ? (
+              <img
+                src={imagePreview}
+                alt="상품 미리보기"
+                className="manage-thumb"
               />
-            </div>
-          </FormField>
-
-          <FormField label="상품코드" htmlFor="product-code">
-            <input
-              id="product-code"
-              type="text"
-              className="manage-input"
-              placeholder="예: PRD-005"
-              value={productCode}
-              onChange={(e) => setProductCode(e.target.value)}
-            />
-          </FormField>
-
-          <FormField
-            label="상품명"
-            htmlFor="product-name"
-            className="manage-field--wide"
-          >
-            <input
-              id="product-name"
-              type="text"
-              className="manage-input"
-              placeholder="예: 콜라겐 탄력 아이크림"
-              value={name}
-              onChange={(e) => setName(e.target.value)}
-            />
-          </FormField>
-
-          <FormField label="카테고리" htmlFor="product-category">
-            <select
-              id="product-category"
-              className="manage-select"
-              value={category}
-              onChange={(e) => setCategory(e.target.value)}
+            ) : (
+              <span className="manage-thumb-placeholder">사진</span>
+            )}
+            <button
+              type="button"
+              className="manage-file-btn"
+              onClick={() => createFileRef.current?.click()}
             >
-              {CATEGORIES.map((cat) => (
-                <option key={cat} value={cat}>
-                  {cat}
-                </option>
-              ))}
-            </select>
-          </FormField>
-        </div>
+              이미지 선택
+            </button>
+            <input
+              id="product-image"
+              ref={createFileRef}
+              type="file"
+              accept="image/*"
+              style={{ display: "none" }}
+              onChange={handleCreateFile}
+            />
+          </div>
+        </FormField>
+
+        <FormField label="상품코드" htmlFor="product-code">
+          <input
+            id="product-code"
+            type="text"
+            className="manage-input"
+            placeholder="예: PRD-005"
+            value={productCode}
+            onChange={(e) => setProductCode(e.target.value)}
+          />
+        </FormField>
+
+        <FormField
+          label="상품명"
+          htmlFor="product-name"
+          className="manage-field--wide"
+        >
+          <input
+            id="product-name"
+            type="text"
+            className="manage-input"
+            placeholder="예: 콜라겐 탄력 아이크림"
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+          />
+        </FormField>
+
+        <FormField label="카테고리" htmlFor="product-category">
+          <select
+            id="product-category"
+            className="manage-select"
+            value={category}
+            onChange={(e) => setCategory(e.target.value)}
+          >
+            {CATEGORIES.map((cat) => (
+              <option key={cat} value={cat}>
+                {cat}
+              </option>
+            ))}
+          </select>
+        </FormField>
       </ManageForm>
       <ManageTable
         title="상품 목록"

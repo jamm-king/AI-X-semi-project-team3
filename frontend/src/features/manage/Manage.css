@@ -156,6 +156,11 @@
   gap: 8px;
 }
 
+.manage-actions--footer {
+  justify-content: flex-end;
+  margin-top: 18px;
+}
+
 .manage-submit-btn {
   height: 38px;
   padding: 0 18px;

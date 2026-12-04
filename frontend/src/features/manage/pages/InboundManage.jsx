@@ -142,57 +142,55 @@ const InboundManage = () => {
       errorMsg={errorMsg}
     >
       <ManageForm onSubmit={handleCreate}>
-        <div className="manage-form-grid">
-          <FormField label="입고일" htmlFor="inbound-date">
-            <input
-              id="inbound-date"
-              type="date"
-              className="manage-input"
-              value={date}
-              onChange={(e) => setDate(e.target.value)}
-            />
-          </FormField>
-          <FormField
-            label="상품"
-            htmlFor="inbound-product"
-            className="manage-field--wide"
+        <FormField label="입고일" htmlFor="inbound-date">
+          <input
+            id="inbound-date"
+            type="date"
+            className="manage-input"
+            value={date}
+            onChange={(e) => setDate(e.target.value)}
+          />
+        </FormField>
+        <FormField
+          label="상품"
+          htmlFor="inbound-product"
+          className="manage-field--wide"
+        >
+          <select
+            id="inbound-product"
+            className="manage-select"
+            value={productId}
+            onChange={(e) => setSelectedProductId(e.target.value)}
           >
-            <select
-              id="inbound-product"
-              className="manage-select"
-              value={productId}
-              onChange={(e) => setSelectedProductId(e.target.value)}
-            >
-              <option value="">상품 선택</option>
-              {productOptions}
-            </select>
-          </FormField>
-          <FormField label="매입처" htmlFor="inbound-seller">
-            <select
-              id="inbound-seller"
-              className="manage-select"
-              value={sellerId}
-              onChange={(e) => setSelectedSellerId(e.target.value)}
-            >
-              {sellerOptions}
-            </select>
-          </FormField>
-          <FormField
-            label="수량"
-            htmlFor="inbound-qty"
-            className="manage-field--narrow"
+            <option value="">상품 선택</option>
+            {productOptions}
+          </select>
+        </FormField>
+        <FormField label="매입처" htmlFor="inbound-seller">
+          <select
+            id="inbound-seller"
+            className="manage-select"
+            value={sellerId}
+            onChange={(e) => setSelectedSellerId(e.target.value)}
           >
-            <input
-              id="inbound-qty"
-              type="number"
-              min="1"
-              className="manage-input"
-              placeholder="200"
-              value={qty}
-              onChange={(e) => setQty(e.target.value)}
-            />
-          </FormField>
-        </div>
+            {sellerOptions}
+          </select>
+        </FormField>
+        <FormField
+          label="수량"
+          htmlFor="inbound-qty"
+          className="manage-field--narrow"
+        >
+          <input
+            id="inbound-qty"
+            type="number"
+            min="1"
+            className="manage-input"
+            placeholder="200"
+            value={qty}
+            onChange={(e) => setQty(e.target.value)}
+          />
+        </FormField>
       </ManageForm>
       <ManageTable
         title="입고 내역"
