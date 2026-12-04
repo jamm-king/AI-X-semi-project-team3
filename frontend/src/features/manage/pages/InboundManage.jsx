@@ -8,6 +8,7 @@ import ManageTable from "../components/ManageTable";
 import RowActions from "../components/RowActions";
 import useManage from "../hooks/useManage";
 import useRowEdit from "../hooks/useRowEdit";
+import { fetchManageList } from "../api/fetchManageList";
 
 const EMPTY_INBOUND_DATA = {
   inbounds: [],
@@ -16,20 +17,13 @@ const EMPTY_INBOUND_DATA = {
 };
 
 async function fetchInboundData(page, pageSize) {
-  const [inbRes, prodRes, sellRes] = await Promise.all([
-    api.get("/inbound", { params: { page, size: pageSize } }),
-    api.get("/product", { params: { page: 0, size: 100 } }),
-    api.get("/seller", { params: { page: 0, size: 100 } }),
+  const [inbounds, products, sellers] = await Promise.all([
+    fetchManageList("/inbound", page + 1, pageSize),
+    fetchManageList("/product", 1, 100),
+    fetchManageList("/seller", 1, 100),
   ]);
 
-  if (![inbRes.data, prodRes.data, sellRes.data].every(Array.isArray)) {
-    throw new Error("입고 조회 응답 형식이 올바르지 않습니다.");
-  }
-  return {
-    inbounds: sortDesc(inbRes.data),
-    products: prodRes.data,
-    sellers: sellRes.data,
-  };
+  return { inbounds: sortDesc(inbounds), products, sellers };
 }
 
 const today = () => new Date().toISOString().slice(0, 10);
@@ -39,8 +33,27 @@ const sortDesc = (list) =>
     (a, b) =>
       String(b.date).localeCompare(String(a.date)) || (b.id || 0) - (a.id || 0),
   );
-const isValidInput = (d, pId, q) =>
-  Boolean(d) && Boolean(pId) && Number.isFinite(Number(q)) && Number(q) > 0;
+const COLUMNS = [
+  { key: "date", label: "입고일" },
+  { key: "code", label: "상품코드" },
+  { key: "product", label: "상품명" },
+  { key: "seller", label: "매입처" },
+  { key: "qty", label: "수량", className: "text-right" },
+  { key: "manage", label: "관리", className: "text-center" },
+];
+
+function buildInboundPayload({ date, productId, sellerId, qty }) {
+  const payload = {
+    date,
+    productId: Number(productId),
+    sellerId: Number(sellerId),
+    qty: Number(qty),
+  };
+  const validNumbers = [payload.productId, payload.sellerId, payload.qty].every(
+    value => Number.isSafeInteger(value) && value > 0,
+  );
+  return date && validNumbers ? payload : null;
+}
 
 const InboundManage = () => {
   const { items, page, setPage, pageSize, errorMsg, setErrorMsg, execRequest } =
@@ -67,10 +80,10 @@ const InboundManage = () => {
   // 상단 폼: 신규 입고 등록 (POST /inbound)
   const handleCreate = async (e) => {
     e.preventDefault();
-    if (!isValidInput(date, productId, qty)) {
-      return setErrorMsg("입고일, 상품, 수량을 올바르게 입력하세요.");
+    const payload = buildInboundPayload({ date, productId, sellerId, qty });
+    if (!payload) {
+      return setErrorMsg("입고일, 상품, 매입처를 선택하고 수량을 양의 정수로 입력하세요.");
     }
-    const payload = { date, productId, sellerId, qty };
 
     await execRequest(async () => {
       await api.post("/inbound", { data: payload });
@@ -92,19 +105,13 @@ const InboundManage = () => {
   // 행 '저장' 클릭 시 수정 반영 (PUT /inbound)
   const saveEdit = async (row) => {
     if (!draft) return;
-    if (!isValidInput(draft.date, draft.productId, draft.qty)) {
-      return setErrorMsg("수정할 값을 확인하세요.");
+    const payload = buildInboundPayload(draft);
+    if (!payload) {
+      return setErrorMsg("입고일, 상품, 매입처를 선택하고 수량을 양의 정수로 입력하세요.");
     }
-    const payload = {
-      id: row.id,
-      date: draft.date,
-      productId: draft.productId,
-      sellerId: draft.sellerId,
-      qty: draft.qty,
-    };
 
     await execRequest(async () => {
-      await api.put("/inbound", { data: payload });
+      await api.put("/inbound", { data: { id: row.id, ...payload } });
       resetEdit();
     }, "수정에 실패했습니다.");
   };
@@ -127,15 +134,6 @@ const InboundManage = () => {
       {s.name}
     </option>
   ));
-
-  const columns = [
-    { key: "date", label: "입고일" },
-    { key: "code", label: "상품코드" },
-    { key: "product", label: "상품명" },
-    { key: "seller", label: "매입처" },
-    { key: "qty", label: "수량", className: "text-right" },
-    { key: "manage", label: "관리", className: "text-center" },
-  ];
 
   return (
     <ManageLayout
@@ -199,7 +197,7 @@ const InboundManage = () => {
       <ManageTable
         title="입고 내역"
         count={inbounds.length}
-        columns={columns}
+        columns={COLUMNS}
         page={page}
         onPageChange={setPage}
         hasNext={inbounds.length === pageSize}
