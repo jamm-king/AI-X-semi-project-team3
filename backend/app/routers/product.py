@@ -4,13 +4,14 @@ from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
 # DB경로확인
-from app.db import get_db
-from app.models import Product
+from backend.app.db_ import get_db
+from backend.app.models_ import Product
 from app.repositories import ProductRepository
 from app.schemas import ApiResponse, BaseResponse
 from app.services import ProductImageService
-from auth import get_current_user
+from backend.app.routers.auth import get_current_user
 
+# 상품
 router = APIRouter(prefix="/product", tags=["Product"])
 
 
