@@ -1,6 +1,6 @@
 import React, { useContext, useState } from 'react'
-import { AuthContext } from '../contexts/AuthContext'
-import './Login.css';
+import { AuthContext } from './AuthContext'
+import './Auth.css';
 import { Link } from 'react-router-dom';
 
 const Login = () => {

@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
-import { api } from "../../api/axios";
-import "./Manage.css";
+import { api } from "../../../api/axios";
+import "../Manage.css";
 import "./Order.css";
 
 const PAGE_SIZE = 20;

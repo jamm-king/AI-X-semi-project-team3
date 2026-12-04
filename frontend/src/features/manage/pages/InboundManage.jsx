@@ -1,12 +1,12 @@
 import { useState } from "react";
-import { api } from "../../api/axios"; // axios 인스턴스 (요청 인터셉터가 Access Token 자동 첨부)
-import "./Manage.css"; // 공통 관리 페이지 스타일
-import ManageLayout from "./ManageLayout";
-import ManageForm from "./ManageForm";
-import FormField from "./FormField";
-import ManageTable from "./ManageTable";
-import RowActions from "./RowActions";
-import useManage from "../../hooks/manage/useManage";
+import { api } from "../../../api/axios"; // axios 인스턴스 (요청 인터셉터가 Access Token 자동 첨부)
+import "../Manage.css"; // 공통 관리 페이지 스타일
+import ManageLayout from "../components/ManageLayout";
+import ManageForm from "../components/ManageForm";
+import FormField from "../components/FormField";
+import ManageTable from "../components/ManageTable";
+import RowActions from "../components/RowActions";
+import useManage from "../hooks/useManage";
 
 const EMPTY_INBOUND_DATA = {
   inbounds: [],

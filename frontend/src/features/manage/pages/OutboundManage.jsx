@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useContext, useState } from 'react';
-import { api } from '../../api/axios'; // axios 인스턴스 (요청 인터셉터가 Access Token 자동 첨부)
-import { AuthContext } from '../../contexts/AuthContext'; // 인증 컨텍스트 연동
-import './Manage.css'; // 공통 관리 페이지 스타일
+import { api } from '../../../api/axios'; // axios 인스턴스 (요청 인터셉터가 Access Token 자동 첨부)
+import { AuthContext } from '../../auth/AuthContext'; // 인증 컨텍스트 연동
+import '../Manage.css'; // 공통 관리 페이지 스타일
 
 const USE_MOCK = true; // 백엔드 미개발 시 목업 데이터 사용 여부
 const PAGE_SIZE = 20;
