@@ -142,9 +142,7 @@ def get_product(productId: int, image_service: ImageServiceDep):
         data=to_product_response(product, image_service),
     )
 
-
-# 상품 수정 (PUT /product)
-# 4) 상품 수정 (PUT /product) - 텍스트만 수정도 가능하고, 이미지까지 한 번에 수정도 가능!
+# 상품 수정 (PUT /product) - 텍스트만 수정도 가능하고, 이미지까지 한 번에 수정도 가능!
 @router.put("", response_model=ApiResponse[ProductResponse])
 async def update_product(
     product_data: Annotated[ProductUpdate, Form()],
