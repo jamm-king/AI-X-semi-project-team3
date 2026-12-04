@@ -1,6 +1,6 @@
 from fastapi import APIRouter, Depends, File, Form
 
-from backend.app.routers.product import ProductResponse
+from app.routers.product import ProductResponse
 
 # 주문
 router = APIRouter(prefix="/order", tags=["Order"])
@@ -14,7 +14,6 @@ class OrderResponse(BaseResponse):
         default=[], validation_alias="items" 
     )
     state: str
-
 
 class OrderDetailResponse(BaseResponse)
     product: ProductResponse
