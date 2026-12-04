@@ -18,7 +18,8 @@ from app.models import (
     Upload,
     UserLog,
 )
-from app.images import ImageError, ImageUploader, get_uploader
+from app.images import ImageError, ImageUploader
+from app.repositories import ProductRepository
 from app.services import ProductImageService
 from app.uploads.image_reader import ExcelImageReader
 from app.uploads.reader import ExcelReader
@@ -67,7 +68,7 @@ class FileProcessor:
         self.session = session
         self.user_id = user_id
         self.images = ProductImageService(
-            session, user_id, uploader or get_uploader()
+            ProductRepository(session, user_id), uploader
         )
 
     def run(self, file: BinaryIO, file_name: str) -> UploadResult:

@@ -1,12 +1,13 @@
-from sqlalchemy.orm import Session
-from app.images import ImageStorageError, ImageUploader
+from app.images import ImageStorageError, ImageUploader, get_uploader
 from app.repositories import ProductRepository
 from app.models import Product
 
 class ProductImageService:
-    def __init__(self,session: Session, user_id: int |None, uploader: ImageUploader)->None:
-        self.products = ProductRepository(session, user_id)
-        self.uploader = uploader
+    def __init__(
+        self, products: ProductRepository, uploader: ImageUploader | None = None
+    ) -> None:
+        self.products = products
+        self.uploader = uploader or get_uploader()
 
     def create(self, product: Product, data: bytes|None=None):
         if not data: 
