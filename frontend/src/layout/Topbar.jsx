@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import Searchbar from './Searchbar';
-import Upload from './Upload';
+import Upload from '../features/upload/Upload';
 
 const Topbar = () => {
   const [isUploadOpen, setIsUploadOpen] = useState(false);

@@ -1,6 +1,6 @@
 import axios from "axios";
 import { createContext, useEffect, useRef, useState } from "react";
-import { api, API_BASE_URL } from "../api/axios";
+import { api, API_BASE_URL } from "../../api/axios";
 
 export const AuthContext = createContext(null);
 

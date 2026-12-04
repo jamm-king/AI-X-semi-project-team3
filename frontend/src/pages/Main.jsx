@@ -1,5 +1,5 @@
 import React, { useContext } from 'react'
-import { AuthContext } from '../contexts/AuthContext'
+import { AuthContext } from '../features/auth/AuthContext'
 import { Navigate } from 'react-router-dom';
 
 const Main = () => {

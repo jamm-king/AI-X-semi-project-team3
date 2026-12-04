@@ -52,8 +52,8 @@ const Upload = ({ onClose }) => {
   };
 
   return createPortal(
-    <div className="upload-overlay">
-      <section className="upload-desc" onClick={(e)=>{e.stopPropagation}}>
+    <div className="upload-overlay" onClick={onClose}>
+      <section className="upload-desc" onClick={(e)=>{e.stopPropagation()}}>
         <h2>데이터 업로드</h2>
         <p>시스템 규격의 엑셀, csv 파일을 올립니다</p>
         <div className="upload-content" onDragOver={(e)=>{e.preventDefault()}} onDrop={handleImageFileDrop}>

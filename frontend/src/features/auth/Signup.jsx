@@ -1,9 +1,9 @@
 import React, { useContext, useState } from 'react'
-import { AuthContext } from '../contexts/AuthContext'
-import './Login.css';
+import { AuthContext } from './AuthContext'
+import './Auth.css';
 import { Link, useNavigate } from 'react-router-dom';
 import axios from 'axios';
-import { API_BASE_URL } from '../api/axios';
+import { API_BASE_URL } from '../../api/axios';
 
 const Signup = () => {
   const { login } = useContext(AuthContext);
