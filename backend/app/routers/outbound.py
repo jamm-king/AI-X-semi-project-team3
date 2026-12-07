@@ -5,9 +5,8 @@ from pydantic import BaseModel, Field
 
 from app.routers.deps import OutboundRepoDep
 from app.routers.product import ProductResponse
-from app.routers.order import OrderResponse
 from app.routers.buyer import BuyerResponse
-from app.schemas import ApiResponse, BaseResponse, PageResponse, slice_page, filter_by_date
+from app.schemas import ApiResponse, BaseResponse, PageResponse
 
 router = APIRouter(prefix="/outbound", tags=["Outbound"])
 
@@ -20,7 +19,7 @@ class OutboundCreate(BaseModel):
         default="OTHER",
         description="출고 구분 (SALE: 주문출고 / OTHER: 기타출고)",
     )
-    orderId: int = Field(..., description="주문 ID")
+    orderId: int | None = Field(default=None, description="주문 ID")
     
 class OutboundUpdate(OutboundCreate):
     id: int = Field(..., description="수정할 출고 ID")
@@ -61,40 +60,21 @@ def create_outbound(outbound_data: OutboundCreate, repo: OutboundRepoDep):
         data=new_outbound,
     )
 
-
-# 출고목록 전체조회 (GET /outbound)
-# 검색어 조회 (GET /outbound?keyword=검색어)
-@router.get("", response_model=ApiResponse[list[OutboundResponse]])
-def get_outbounds(
-    repo: OutboundRepoDep,
-    keyword: str | None = Query(
-        default=None, description="상품명 또는 상품코드 검색"
-    ),
-):
-    outbounds = repo.search(kw) if keyword and (kw := keyword.strip()) else repo.list()
-    return ApiResponse(
-        code=200,
-        data=outbounds,
-    )
-# 출고 목록 전체 조회 및 검색어 페이징 (GET /outbound?page=페이지번호&size=페이지당개수&keyword=검색어)
+# 출고 목록 전체 조회 및 검색어 페이징 
 @router.get("", response_model=ApiResponse[PageResponse[OutboundResponse]])
 def get_outbounds(
     repo: OutboundRepoDep,
-    keyword: str | None = Query(
-        default=None, description="상품명 또는 상품코드 검색"
-    ),
+    keyword: str | None = Query(default=None, description="상품명 또는 상품코드 검색"),
+    startDate: Date | None = Query(default=None, description="조회 시작일 (YYYY-MM-DD)"),
+    endDate: Date | None = Query(default=None, description="조회 종료일 (YYYY-MM-DD)"),
     page: int = Query(default=1, ge=1, description="페이지 번호 (1부터 시작)"),
     size: int = Query(default=10, ge=1, le=100, description="한 페이지당 개수 (1~100)"),
 ):
-    if keyword and (kw := keyword.strip()):
-        page_data = slice_page(repo.search(kw), page, size)
-    else:
-        page_data = repo.page(page=page, size=size)
-
-    return ApiResponse(
-        code=200,
-        data=page_data,
+    kw = keyword.strip() if keyword else None
+    page_data = repo.page_search(
+        keyword=kw, start_date=startDate, end_date=endDate, page=page, size=size
     )
+    return ApiResponse(code=200, data=page_data)
     
 # 출고(단건) 조회 (GET /outbound/{outboundId})
 @router.get("/{outboundId}", response_model=ApiResponse[OutboundResponse])

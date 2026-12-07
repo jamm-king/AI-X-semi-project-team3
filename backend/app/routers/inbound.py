@@ -6,7 +6,7 @@ from pydantic import BaseModel, Field
 from app.routers.deps import InboundRepoDep
 from app.routers.product import ProductResponse
 from app.routers.seller import SellerResponse
-from app.schemas import ApiResponse, BaseResponse, PageResponse, slice_page, filter_by_date 
+from app.schemas import ApiResponse, BaseResponse, PageResponse
 
 router = APIRouter(prefix="/inbound", tags=["Inbound"])
 
@@ -46,43 +46,22 @@ def create_inbound(inbound_data: InboundCreate, repo: InboundRepoDep):
         data=new_inbound,
     )
 
-
-# 입고목록 전체조회 (GET /inbound)
-# 검색어 조회 (GET /inbound?keyword=검색어)
-# @router.get("", response_model=ApiResponse[list[InboundResponse]])
-# def get_inbounds(
-#     repo: InboundRepoDep,
-#     keyword: str | None = Query(
-#         default=None, description="상품명 또는 상품코드 검색"
-#     ),
-# ):
-#     inbounds = repo.search(kw) if keyword and (kw := keyword.strip()) else repo.list()
-#     return ApiResponse(
-#         code=200,
-#         data=inbounds,
-#     )
-
-# 입고 목록 전체 조회 및 검색어 페이징 (GET /inbound?page=페이지번호&size=페이지당개수&keyword=검색어)
+# 입고 목록 전체 조회 및 검색어 페이징
 @router.get("", response_model=ApiResponse[PageResponse[InboundResponse]])
 def get_inbounds(
     repo: InboundRepoDep,
-    keyword: str | None = Query(
-        default=None, description="상품명 또는 상품코드 검색 (선택)"
-    ),
-    startDate: date | None = Query(default=None, description="조회 시작일 (YYYY-MM-DD)"),
-    endDate: date | None = Query(default=None, description="조회 종료일 (YYYY-MM-DD)"),
+    keyword: str | None = Query(default=None, description="상품명 또는 상품코드 검색"),
+    startDate: Date | None = Query(default=None, description="조회 시작일 (YYYY-MM-DD)"),
+    endDate: Date | None = Query(default=None, description="조회 종료일 (YYYY-MM-DD)"),
     page: int = Query(default=1, ge=1, description="페이지 번호 (1부터 시작)"),
     size: int = Query(default=10, ge=1, le=100, description="한 페이지당 개수 (1~100)"),
 ):
-    if keyword and (kw := keyword.strip()):
-        page_data = slice_page(repo.search(kw), page, size)
-    else:
-        page_data = repo.page(page=page, size=size)
-
-    return ApiResponse(
-        code=200,
-        data=page_data,
+    kw = keyword.strip() if keyword else None
+    page_data = repo.page_search(
+        keyword=kw, start_date=startDate, end_date=endDate, page=page, size=size
     )
+    
+    return ApiResponse(code=200, data=page_data)
     
 # 입고(단건) 조회 (GET /inbound/{inboundId})
 @router.get("/{inboundId}", response_model=ApiResponse[InboundResponse])

@@ -1,3 +1,4 @@
+from datetime import date
 from fastapi import APIRouter, HTTPException, Query, status
 from pydantic import Field, BaseModel
 
@@ -50,24 +51,20 @@ def create_buyer(buyer_data: BuyerCreate, repo: BuyerRepoDep):
 
     return ApiResponse(code=200, data=new_buyer)
 
-
-# 판매처 전체조회 (GET /buyer)
-# @router.get("", response_model=ApiResponse[list[BuyerResponse]])
-# def get_buyers(repo: BuyerRepoDep):
-#     buyers = repo.list()
-#     return ApiResponse(
-#         code=200,
-#         data=buyers,
-#    )
-
 # 판매처 전체조회 (GET /buyer) - 페이징 처리
-@router.get("", response_model=ApiResponse[PageResponse[BuyerResponse]])
+@router.get("", response_model=ApiResponse[PageResponse[BuyerResponse]]) 
 def get_buyers(
-    repo: BuyerRepoDep,
-    page: int = Query(default=1, ge=1, description="페이지 번호 (1부터 시작)"),
-    size: int = Query(default=10, ge=1, le=100, description="한 페이지당 개수 (1~100)"),
+    repo: BuyerRepoDep,  
+    keyword: str | None = Query(default=None, description="업체명 또는 담당자 검색"),
+    startDate: date | None = Query(default=None, description="등록 시작일 (YYYY-MM-DD)"),
+    endDate: date | None = Query(default=None, description="등록 종료일 (YYYY-MM-DD)"),
+    page: int = Query(default=1, ge=1, description="페이지 번호"),
+    size: int = Query(default=10, ge=1, le=100, description="한 페이지당 개수"),
 ):
-    page_data = repo.page(page=page, size=size)
+    kw = keyword.strip() if keyword else None
+    page_data = repo.page_search(
+        keyword=kw, start_date=startDate, end_date=endDate, page=page, size=size
+    )
     return ApiResponse(
         code=200,
         data=page_data,

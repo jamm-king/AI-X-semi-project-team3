@@ -1,9 +1,10 @@
+from datetime import date
 from typing import Annotated
-from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile, status
+from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, UploadFile, status
 from pydantic import BaseModel, Field
 
 from app.models import Product
-from app.schemas import ApiResponse, BaseResponse
+from app.schemas import ApiResponse, BaseResponse, PageResponse
 from app.services import ProductImageService
 from app.routers.deps import ProductRepoDep
 
@@ -113,10 +114,16 @@ async def create_product(
 @router.get("", response_model=ApiResponse[PageResponse[ProductResponse]])
 def get_products(
     image_service: ImageServiceDep,
+    keyword: str | None = Query(default=None, description="상품명/코드/카테고리 검색"),
+    startDate: date | None = Query(default=None, description="등록 시작일 (YYYY-MM-DD)"),
+    endDate: date | None = Query(default=None, description="등록 종료일 (YYYY-MM-DD)"),
     page: int = Query(default=1, ge=1, description="페이지 번호"),
     size: int = Query(default=10, ge=1, le=100, description="한 페이지당 개수"),
 ):
-    page_data = image_service.products.page(page=page, size=size)
+    kw = keyword.strip() if keyword else None
+    page_data = image_service.products.page_search(
+        keyword=kw, start_date=startDate, end_date=endDate, page=page, size=size
+    )
     return ApiResponse(
         code=200,
         data=PageResponse(

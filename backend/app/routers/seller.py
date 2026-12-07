@@ -1,12 +1,12 @@
-from fastapi import APIRouter, HTTPException, status
+from datetime import date
+from fastapi import APIRouter, HTTPException, Query, status
 from pydantic import Field, BaseModel
 
-from app.schemas import ApiResponse, BaseResponse
+from app.schemas import ApiResponse, BaseResponse, PageResponse
 from app.routers.deps import SellerRepoDep
 from app.models.seller import Seller
 
 router = APIRouter(prefix="/seller", tags=["Seller"])
-
 
 # 매입처 응답
 class SellerResponse(BaseResponse):
@@ -16,7 +16,6 @@ class SellerResponse(BaseResponse):
     email: str | None = None
     phone: str | None = None
 
-
 # 매입처 입력
 class SellerCreate(BaseModel):
     name: str = Field(..., max_length=100, description="매입처명")
@@ -24,11 +23,9 @@ class SellerCreate(BaseModel):
     email: str | None = Field(default=None, max_length=100, description="이메일")
     phone: str | None = Field(default=None, max_length=100, description="연락처")
 
-
 # 매입처 수정
 class SellerUpdate(SellerCreate):
     id: int = Field(..., description="수정할 매입처 ID")
-
 
 # 매입처 등록(POST /seller)
 @router.post("", response_model=ApiResponse[SellerResponse])
@@ -51,26 +48,23 @@ def create_seller(seller_data: SellerCreate, repo: SellerRepoDep):
 
     return ApiResponse(code=200, data=new_seller)
 
-
-# 매입처 전체조회 (GET /seller)
-@router.get("", response_model=ApiResponse[list[SellerResponse]])
-# def get_sellers(repo: SellerRepoDep):
-#     sellers = repo.list()
-#     return ApiResponse(
-#         code=200,
-#         data=sellers,
-#     )
-
-# 판매처 전체조회 (GET /buyer) - 페이징 처리
-@router.get("", response_model=ApiResponse[PageResponse[SellerResponse]])
+# 매입처 전체조회 (GET /seller) - 페이징 처리
+@router.get("", response_model=ApiResponse[PageResponse[SellerResponse]]) 
 def get_sellers(
-    repo: SellerRepoDep,
+    repo: SellerRepoDep,  
+    keyword: str | None = Query(default=None, description="업체명 또는 담당자 검색"),
+    startDate: date | None = Query(default=None, description="등록 시작일 (YYYY-MM-DD)"),
+    endDate: date | None = Query(default=None, description="등록 종료일 (YYYY-MM-DD)"),
     page: int = Query(default=1, ge=1, description="페이지 번호"),
     size: int = Query(default=10, ge=1, le=100, description="한 페이지당 개수"),
 ):
+    kw = keyword.strip() if keyword else None
+    page_data = repo.page_search(
+        keyword=kw, start_date=startDate, end_date=endDate, page=page, size=size
+    )
     return ApiResponse(
         code=200,
-        data=repo.page(page=page, size=size),
+        data=page_data,
     )
 
 # 매입처(단건) 조회 (GET /seller/{sellerId})
@@ -87,7 +81,6 @@ def get_seller(sellerId: int, repo: SellerRepoDep):
         code=200,
         data=seller,
     )
-
 
 # 매입처 수정 (PUT /seller)
 @router.put("", response_model=ApiResponse[SellerResponse])
