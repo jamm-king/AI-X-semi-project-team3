@@ -7,7 +7,7 @@ from app.routers.deps import OutboundRepoDep
 from app.routers.product import ProductResponse
 from app.routers.order import OrderResponse
 from app.routers.buyer import BuyerResponse
-from app.schemas import ApiResponse, BaseResponse, PageResponse, slice_page
+from app.schemas import ApiResponse, BaseResponse, PageResponse, slice_page, filter_by_date
 
 router = APIRouter(prefix="/outbound", tags=["Outbound"])
 
@@ -20,7 +20,7 @@ class OutboundCreate(BaseModel):
         default="OTHER",
         description="출고 구분 (SALE: 주문출고 / OTHER: 기타출고)",
     )
-    order: OrderResponse | None = Field(default=None, description="주문 정보 객체")
+    orderId: int = Field(..., description="주문 ID")
     
 class OutboundUpdate(OutboundCreate):
     id: int = Field(..., description="수정할 출고 ID")
@@ -41,9 +41,9 @@ def create_outbound(outbound_data: OutboundCreate, repo: OutboundRepoDep):
     try:
         # 주문 출고인 경우
         if outbound_data.type.upper() == "SALE":
-            if not outbound_data.order:
+            if not outbound_data.orderId:
                 raise ValueError("주문 출고 시 order 정보가 필요합니다.")
-            new_outbound = repo.ship_order(order_id=outbound_data.order.id)
+            new_outbound = repo.ship_order(order_id=outbound_data.orderId)
 
         # 기타 출고인 경우
         else:

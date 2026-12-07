@@ -6,7 +6,7 @@ from pydantic import BaseModel, Field
 from app.routers.deps import InboundRepoDep
 from app.routers.product import ProductResponse
 from app.routers.seller import SellerResponse
-from app.schemas import ApiResponse, BaseResponse, PageResponse, slice_page 
+from app.schemas import ApiResponse, BaseResponse, PageResponse, slice_page, filter_by_date 
 
 router = APIRouter(prefix="/inbound", tags=["Inbound"])
 
@@ -69,6 +69,8 @@ def get_inbounds(
     keyword: str | None = Query(
         default=None, description="상품명 또는 상품코드 검색 (선택)"
     ),
+    startDate: date | None = Query(default=None, description="조회 시작일 (YYYY-MM-DD)"),
+    endDate: date | None = Query(default=None, description="조회 종료일 (YYYY-MM-DD)"),
     page: int = Query(default=1, ge=1, description="페이지 번호 (1부터 시작)"),
     size: int = Query(default=10, ge=1, le=100, description="한 페이지당 개수 (1~100)"),
 ):
