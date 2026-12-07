@@ -2,7 +2,7 @@ const koreanDate = new Intl.DateTimeFormat("sv-SE", {
   timeZone: "Asia/Seoul",
 });
 
-function dayKey(value) {
+export function dayKey(value) {
   if (value instanceof Date) return koreanDate.format(value);
   if (typeof value !== "string") throw new TypeError("날짜가 필요합니다.");
   if (/(Z|[+-]\d{2}:?\d{2})$/i.test(value)) {
