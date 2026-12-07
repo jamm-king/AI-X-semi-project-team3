@@ -1,3 +1,4 @@
+from datetime import date, datetime 
 from typing import Generic, TypeVar
 from pydantic import BaseModel, ConfigDict
 
@@ -16,3 +17,10 @@ class DataRequest(BaseModel, Generic[T]):
 class ApiResponse(BaseModel, Generic[T]):
     code: int = 200
     data: T | None = None
+
+class PageResponse(BaseModel, Generic[T]):
+    items: list[T]  # 현재 페이지 데이터 목록
+    total: int      # 전체 데이터 개수
+    page: int       # 요청 페이지 번호
+    size: int       # 한 페이지당 데이터 개수
+

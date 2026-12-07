@@ -1,7 +1,7 @@
 import bcrypt
 import jwt
 from datetime import datetime, timedelta, timezone
-from fastapi import Depends, FastAPI, HTTPException, Request, Response, status
+from fastapi import Depends, APIRouter, HTTPException, Request, Response, status
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from pydantic import BaseModel, ConfigDict, EmailStr, Field
@@ -17,15 +17,7 @@ ACCESS_TOKEN_EXPIRE_MINUTES = settings.ACCESS_TOKEN_EXPIRE_MINUTES
 REFRESH_TOKEN_EXPIRE_DAYS = settings.REFRESH_TOKEN_EXPIRE_DAYS
 
 security = HTTPBearer()
-app = FastAPI()
-
-app.add_middleware(
-    CORSMiddleware,
-    allow_origins=["http://localhost:5173"],
-    allow_credentials=True,
-    allow_methods=["*"],
-    allow_headers=["*"],
-)
+router = APIRouter(tags=["Auth"])
 
 # 회원가입 / 로그인 입력 모델
 class UserCreate(BaseModel):
@@ -120,7 +112,7 @@ def get_current_user(
 
 
 # 회원가입
-@app.post("/signup", response_model=UserResponse, status_code=status.HTTP_201_CREATED)
+@router.post("/signup", response_model=UserResponse, status_code=status.HTTP_201_CREATED)
 def signup(
     user_data: UserCreate,
     user_repo: UserRepository = Depends(get_user_repo),
@@ -144,7 +136,7 @@ def signup(
 
 
 # 로그인
-@app.post("/login", response_model=TokenResponse)
+@router.post("/login", response_model=TokenResponse)
 def login(
     login_data: UserCreate,
     response: Response,
@@ -173,9 +165,9 @@ def login(
         key="refreshToken", # 브라우저 쿠키 저장소에 저장될 이름표
         value=refresh_token, # 브라우저 쿠키 저장소에 저장될 값
         httponly=True, # 자바스크립트 코드로 쿠키를 훔쳐보지 못하게 막음(해킹XSS 공격 방지)
-        secure=False,  # F : 암호화 되지 않은 http://통신에서도 브라우저가 쿠키 저장(HTTPS 배포 시 True로 변경)
-        samesite="lax", # 브라우저가 다른 도메인에서 쿠키를 보내는 것을 제한(보안 강화)
-        #프론트엔드 요청시 credentials: "include"나 withCredentials: true 옵션 주기(포트번호 달라도 같은 사이트면 쿠키 전송)
+        secure=False,  # F : 암호화 되지 않은 http://통신에서도 브라우저가 쿠키 저장(★★★HTTPS 배포 시 True로 변경)
+        samesite="lax", # 브라우저가 다른 도메인에서 쿠키를 보내는 것을 제한(보안 강화)★★★프론트/백앤드 도메인 다를때 none
+        #★프론트엔드 요청시 credentials: "include"나 withCredentials: true 옵션 주기(포트번호 달라도 같은 사이트면 쿠키 전송)
         max_age=60 * 60 * 24 * REFRESH_TOKEN_EXPIRE_DAYS, #쿠키의 유효기간(초 단위)
         path="/", # 최상단 루트 : 쿠키전송 허용범위(전체)
     )
@@ -186,7 +178,7 @@ def login(
     )
 
 # accessToken이 만료로 토큰 재발급
-@app.post("/refresh", response_model=TokenResponse)
+@router.post("/refresh", response_model=TokenResponse)
 def refresh_tokens(request: Request, response: Response):
     
     refresh_token = request.cookies.get("refreshToken")
@@ -240,7 +232,7 @@ def refresh_tokens(request: Request, response: Response):
     )
 
 # 로그아웃
-@app.post("/logout")
+@router.post("/logout")
 def logout(response: Response):
     response.delete_cookie(
         key="refreshToken",
