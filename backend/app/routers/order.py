@@ -1,4 +1,4 @@
-from datetime import date, datetime
+from datetime import date as Date, datetime
 
 from fastapi import APIRouter, HTTPException, Query, status
 from pydantic import BaseModel, Field
@@ -19,7 +19,7 @@ class OrderDetailCreate(BaseModel):
  
 # 주문입력    
 class OrderCreate(BaseModel):
-    date: date | datetime = Field(..., description="주문 일자")
+    date: Date | datetime = Field(..., description="주문 일자")
     buyerId: int = Field(..., description="판매처 ID")
     items: list[OrderDetailCreate] = Field( # DB보낼 속성
         ...,

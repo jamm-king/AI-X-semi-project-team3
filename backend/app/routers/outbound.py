@@ -1,10 +1,11 @@
-lerfrom datetime import date, datetime
+from datetime import date as Date, datetime
 
 from fastapi import APIRouter, HTTPException, Query, status
 from pydantic import BaseModel, Field
 
 from app.routers.deps import OutboundRepoDep
 from app.routers.product import ProductResponse
+from app.routers.order import OrderResponse
 from app.routers.buyer import BuyerResponse
 from app.schemas import ApiResponse, BaseResponse
 
@@ -12,11 +13,15 @@ router = APIRouter(prefix="/outbound", tags=["Outbound"])
 
 
 class OutboundCreate(BaseModel):
-    date: date | datetime = Field(..., description="출고 일자")
-    productId: int = Field(..., description="상품 ID")
-    qty: int = Field(..., gt=0, description="출고 수량 (1개 이상)")
-
-
+    date: Date | datetime = Field(..., description="출고 일자")
+    productId: int | None = Field(default=None, description="상품 ID")
+    qty: int | None = Field(default=None, gt=0, description="출고 수량 (1개 이상)")
+    type: str = Field(
+        default="OTHER",
+        description="출고 구분 (SALE: 주문출고 / OTHER: 기타출고)",
+    )
+    order: OrderResponse | None = Field(default=None, description="주문 정보 객체")
+    
 class OutboundUpdate(OutboundCreate):
     id: int = Field(..., description="수정할 출고 ID")
 
@@ -24,17 +29,27 @@ class OutboundUpdate(OutboundCreate):
 class OutboundResponse(BaseResponse):
     id: int
     date: datetime = Field(validation_alias="outbound_date")
-    # type: 
+    type: str 
     product: ProductResponse
     buyer: BuyerResponse | None = None
     qty: int = Field(validation_alias="outbound_qty")
 
 
 # 출고 등록 (POST /outbound)
-@router.post("", response_model=ApiResponse[OutboundResponse])
+@router.post("", response_model=ApiResponse[OutboundResponse | list[OutboundResponse]])
 def create_outbound(outbound_data: OutboundCreate, repo: OutboundRepoDep):
     try:
-        new_outbound = repo.register(data=outbound_data)
+        # 주문 출고인 경우
+        if outbound_data.type.upper() == "SALE":
+            if not outbound_data.order:
+                raise ValueError("주문 출고 시 order 정보가 필요합니다.")
+            new_outbound = repo.ship_order(order_id=outbound_data.order.id)
+
+        # 기타 출고인 경우
+        else:
+            if not outbound_data.productId or not outbound_data.qty:
+                raise ValueError("기타 출고 시 productId와 qty가 필요합니다.")
+            new_outbound = repo.register_other(data=outbound_data)
     except ValueError as e:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
@@ -53,7 +68,7 @@ def create_outbound(outbound_data: OutboundCreate, repo: OutboundRepoDep):
 def get_outbounds(
     repo: OutboundRepoDep,
     keyword: str | None = Query(
-        default=None, description="상품명 또는 상품코드 검색 (선택)"
+        default=None, description="상품명 또는 상품코드 검색"
     ),
 ):
     outbounds = repo.search(kw) if keyword and (kw := keyword.strip()) else repo.list()

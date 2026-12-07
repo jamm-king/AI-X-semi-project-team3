@@ -1,4 +1,4 @@
-from datetime import date, datetime
+from datetime import date as Date, datetime
 
 from fastapi import APIRouter, HTTPException, Query, status
 from pydantic import BaseModel, Field
@@ -12,7 +12,7 @@ router = APIRouter(prefix="/inbound", tags=["Inbound"])
 
 
 class InboundCreate(BaseModel):
-    date: date | datetime = Field(..., description="입고 일자")
+    date: Date | datetime = Field(..., description="입고 일자")
     productId: int = Field(..., description="상품 ID")
     qty: int = Field(..., gt=0, description="입고 수량 (1개 이상)")
     sellerId: int = Field(..., description="매입처 ID")
@@ -53,7 +53,7 @@ def create_inbound(inbound_data: InboundCreate, repo: InboundRepoDep):
 def get_inbounds(
     repo: InboundRepoDep,
     keyword: str | None = Query(
-        default=None, description="상품명 또는 상품코드 검색 (선택)"
+        default=None, description="상품명 또는 상품코드 검색"
     ),
 ):
     inbounds = repo.search(kw) if keyword and (kw := keyword.strip()) else repo.list()
