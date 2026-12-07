@@ -24,7 +24,7 @@ class ProductResponse(BaseResponse):
 class ProductCreate(BaseModel):
     code: str | None = Field(default=None, max_length=100, description="상품코드")
     name: str = Field(max_length=100, description="상품명")
-    category: str = Field(max_length=50, description="카테고리")
+    category: str | None = Field(max_length=50, description="카테고리")
 
 
 # 상품수정
