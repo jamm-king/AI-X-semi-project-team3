@@ -1,26 +1,23 @@
+from datetime import date
 from typing import Annotated
-from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile, status
+from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, UploadFile, status
 from pydantic import BaseModel, Field
-from sqlalchemy.orm import Session
 
-# DB경로확인
-from app.db import get_db
 from app.models import Product
-from app.repositories import ProductRepository
-from app.schemas import ApiResponse, BaseResponse
+from app.schemas import ApiResponse, BaseResponse, PageResponse
 from app.services import ProductImageService
-from auth import get_current_user
+from app.routers.deps import ProductRepoDep
 
+# 상품
 router = APIRouter(prefix="/product", tags=["Product"])
-
 
 # 응답스키마
 class ProductResponse(BaseResponse):
     id: int
-    image: str | None
+    image: str | None = None
     code: str = Field(validation_alias="product_code")
     name: str
-    category: str
+    category: str | None = None
     qty: int = Field(validation_alias="product_qty")
 
 
@@ -28,24 +25,13 @@ class ProductResponse(BaseResponse):
 class ProductCreate(BaseModel):
     code: str | None = Field(default=None, max_length=100, description="상품코드")
     name: str = Field(max_length=100, description="상품명")
-    category: str = Field(max_length=50, description="카테고리")
+    category: str | None = Field(default=None, max_length=50, description="카테고리")
 
 
 # 상품수정
 class ProductUpdate(ProductCreate):
     # 필수 값 (값을 안 넣으면 에러 발생)
     id: int = Field(..., description="수정할 상품 ID")
-
-
-# 의존성 주입(DB 연결 세션과 현재 로그인한 사용자 id값만 반환)
-def get_repo(
-    db: Session = Depends(get_db),
-    current_user=Depends(get_current_user),
-) -> ProductRepository:
-    return ProductRepository(session=db, user_id=current_user.id)
-
-
-ProductRepoDep = Annotated[ProductRepository, Depends(get_repo)]
 
 
 # ProductRepository의 결과를 다시 ProductImageService에 넘겨 객체생성
@@ -114,19 +100,41 @@ async def create_product(
         data=to_product_response(new_product, image_service),
     )
 
-
 # 상품목록 전체조회 (GET /product)
-@router.get("", response_model=ApiResponse[list[ProductResponse]])
-def get_products(image_service: ImageServiceDep):
-    products = image_service.products.list()
-    result = [to_product_response(product, image_service) for product in products]
+# @router.get("", response_model=ApiResponse[list[ProductResponse]])
+# def get_products(image_service: ImageServiceDep):
+#     products = image_service.products.list()
+#     result = [to_product_response(product, image_service) for product in products]
+#     return ApiResponse(
+#         code=200,
+#         data=result,
+#     )
+
+# 판매처 전체조회 (GET /product) - 페이징 처리
+@router.get("", response_model=ApiResponse[PageResponse[ProductResponse]])
+def get_products(
+    image_service: ImageServiceDep,
+    keyword: str | None = Query(default=None, description="상품명/코드/카테고리 검색"),
+    startDate: date | None = Query(default=None, description="등록 시작일 (YYYY-MM-DD)"),
+    endDate: date | None = Query(default=None, description="등록 종료일 (YYYY-MM-DD)"),
+    page: int = Query(default=1, ge=1, description="페이지 번호"),
+    size: int = Query(default=10, ge=1, le=100, description="한 페이지당 개수"),
+):
+    kw = keyword.strip() if keyword else None
+    page_data = image_service.products.page_search(
+        keyword=kw, start_date=startDate, end_date=endDate, page=page, size=size
+    )
     return ApiResponse(
         code=200,
-        data=result,
+        data=PageResponse(
+            items=[to_product_response(p, image_service) for p in page_data.items],
+            total=page_data.total,
+            page=page_data.page,
+            size=page_data.size,
+        ),
     )
 
-
-# 상품 상세(단건) 조회 (GET /product/{productId})
+# 상품(단건) 조회 (GET /product/{productId})
 @router.get("/{productId}", response_model=ApiResponse[ProductResponse])
 def get_product(productId: int, image_service: ImageServiceDep):
     product = image_service.products.get(productId)
@@ -141,9 +149,7 @@ def get_product(productId: int, image_service: ImageServiceDep):
         data=to_product_response(product, image_service),
     )
 
-
-# 상품 수정 (PUT /product)
-# 4) 상품 수정 (PUT /product) - 텍스트만 수정도 가능하고, 이미지까지 한 번에 수정도 가능!
+# 상품 수정 (PUT /product) - 텍스트만 수정도 가능하고, 이미지까지 한 번에 수정도 가능!
 @router.put("", response_model=ApiResponse[ProductResponse])
 async def update_product(
     product_data: Annotated[ProductUpdate, Form()],
@@ -153,7 +159,7 @@ async def update_product(
     ),
 ):
     repo = image_service.products
-    # 수정할 상품의 id로 DB에서 기존 상품을 가져옴
+    # 수정할 주문이 실제로 있는지 먼저 확인 (404 처리)
     existing_product = repo.get(product_data.id)
     if not existing_product:
         raise HTTPException(
