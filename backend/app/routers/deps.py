@@ -4,6 +4,7 @@ from typing import Annotated, TypeVar
 from fastapi import Depends
 from sqlalchemy.orm import Session
 
+from app.uploads import FileProcessor
 from app.db import get_db
 from app.repositories.base import BaseRepository
 from app.repositories.buyer import BuyerRepository
@@ -35,3 +36,4 @@ BuyerRepoDep = repo_dep(BuyerRepository)
 SellerRepoDep = repo_dep(SellerRepository)
 InboundRepoDep = repo_dep(InboundRepository)
 OutboundRepoDep = repo_dep(OutboundRepository)
+ProcessorDep = repo_dep(FileProcessor)
