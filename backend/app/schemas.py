@@ -16,3 +16,18 @@ class DataRequest(BaseModel, Generic[T]):
 class ApiResponse(BaseModel, Generic[T]):
     code: int = 200
     data: T | None = None
+
+class PageResponse(BaseModel, Generic[T]):
+    items: list[T]
+    total: int
+    page: int
+    size: int
+    
+def slice_page(items: list, page: int, size: int) -> PageResponse:
+    start = (page - 1) * size
+    return PageResponse(
+        items=items[start : start + size],
+        total=len(items),
+        page=page,
+        size=size,
+    )

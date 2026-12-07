@@ -7,7 +7,7 @@ from app.routers.deps import OutboundRepoDep
 from app.routers.product import ProductResponse
 from app.routers.order import OrderResponse
 from app.routers.buyer import BuyerResponse
-from app.schemas import ApiResponse, BaseResponse
+from app.schemas import ApiResponse, BaseResponse, PageResponse, slice_page
 
 router = APIRouter(prefix="/outbound", tags=["Outbound"])
 
@@ -76,8 +76,26 @@ def get_outbounds(
         code=200,
         data=outbounds,
     )
+# 출고 목록 전체 조회 및 검색어 페이징 (GET /outbound?page=페이지번호&size=페이지당개수&keyword=검색어)
+@router.get("", response_model=ApiResponse[PageResponse[OutboundResponse]])
+def get_outbounds(
+    repo: OutboundRepoDep,
+    keyword: str | None = Query(
+        default=None, description="상품명 또는 상품코드 검색"
+    ),
+    page: int = Query(default=1, ge=1, description="페이지 번호 (1부터 시작)"),
+    size: int = Query(default=10, ge=1, le=100, description="한 페이지당 개수 (1~100)"),
+):
+    if keyword and (kw := keyword.strip()):
+        page_data = slice_page(repo.search(kw), page, size)
+    else:
+        page_data = repo.page(page=page, size=size)
 
-
+    return ApiResponse(
+        code=200,
+        data=page_data,
+    )
+    
 # 출고(단건) 조회 (GET /outbound/{outboundId})
 @router.get("/{outboundId}", response_model=ApiResponse[OutboundResponse])
 def get_outbound(outboundId: int, repo: OutboundRepoDep):

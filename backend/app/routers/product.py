@@ -13,10 +13,10 @@ router = APIRouter(prefix="/product", tags=["Product"])
 # 응답스키마
 class ProductResponse(BaseResponse):
     id: int
-    image: str | None
+    image: str | None = None
     code: str = Field(validation_alias="product_code")
     name: str
-    category: str
+    category: str | None = None
     qty: int = Field(validation_alias="product_qty")
 
 
@@ -24,7 +24,7 @@ class ProductResponse(BaseResponse):
 class ProductCreate(BaseModel):
     code: str | None = Field(default=None, max_length=100, description="상품코드")
     name: str = Field(max_length=100, description="상품명")
-    category: str | None = Field(max_length=50, description="카테고리")
+    category: str | None = Field(default=None, max_length=50, description="카테고리")
 
 
 # 상품수정
@@ -100,13 +100,31 @@ async def create_product(
     )
 
 # 상품목록 전체조회 (GET /product)
-@router.get("", response_model=ApiResponse[list[ProductResponse]])
-def get_products(image_service: ImageServiceDep):
-    products = image_service.products.list()
-    result = [to_product_response(product, image_service) for product in products]
+# @router.get("", response_model=ApiResponse[list[ProductResponse]])
+# def get_products(image_service: ImageServiceDep):
+#     products = image_service.products.list()
+#     result = [to_product_response(product, image_service) for product in products]
+#     return ApiResponse(
+#         code=200,
+#         data=result,
+#     )
+
+# 판매처 전체조회 (GET /product) - 페이징 처리
+@router.get("", response_model=ApiResponse[PageResponse[ProductResponse]])
+def get_products(
+    image_service: ImageServiceDep,
+    page: int = Query(default=1, ge=1, description="페이지 번호"),
+    size: int = Query(default=10, ge=1, le=100, description="한 페이지당 개수"),
+):
+    page_data = image_service.products.page(page=page, size=size)
     return ApiResponse(
         code=200,
-        data=result,
+        data=PageResponse(
+            items=[to_product_response(p, image_service) for p in page_data.items],
+            total=page_data.total,
+            page=page_data.page,
+            size=page_data.size,
+        ),
     )
 
 # 상품(단건) 조회 (GET /product/{productId})

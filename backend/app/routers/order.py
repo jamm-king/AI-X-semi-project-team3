@@ -7,7 +7,7 @@ from app.enums import OrderState
 from app.routers.buyer import BuyerResponse
 from app.routers.deps import OrderRepoDep
 from app.routers.product import ProductResponse
-from app.schemas import ApiResponse, BaseResponse
+from app.schemas import ApiResponse, BaseResponse, PageResponse, slice_page
 
 # 주문
 router = APIRouter(prefix="/order", tags=["Order"])
@@ -67,19 +67,39 @@ def create_order(order_data: OrderCreate, repo: OrderRepoDep):
     
 # 상품목록 전체조회 (GET /product), 상태값별 조회 (GET /order?state=상태값)
 # 상태값 : 주문접수(RECEIVED), 출고성공(SHIPPED), 출고실패(FAILED), 부부출고(PARTIAL)
-@router.get("", response_model=ApiResponse[list[OrderResponse]])
+# @router.get("", response_model=ApiResponse[list[OrderResponse]])
+# def get_orders(
+#     repo: OrderRepoDep,
+#     state: OrderState | None = Query(default=None, description="주문 상태 필터 (선택)"),
+# ):
+
+#     # 상태조건이 없으면 전체 목록 조회, 상태 조건이 있으면 해당 상태만 조회
+#     orders = repo.list_by_state(state) if state else repo.list()
+        
+#     return ApiResponse(
+#         code=200,
+#         data=orders,
+#     )
+
+# 주문 전체 조회 및 상태필터 페이징 (GET /order?page=페이지번호&size=페이지당개수0&state=상태값)
+## 상태값 : 주문접수(RECEIVED), 출고성공(SHIPPED), 출고실패(FAILED), 부부출고(PARTIAL)
+@router.get("", response_model=ApiResponse[PageResponse[OrderResponse]])
 def get_orders(
     repo: OrderRepoDep,
-    state: OrderState | None = Query(default=None, description="주문 상태 필터 (선택)"),
+    state: OrderState | None = Query(default=None, description="주문 상태 필터"),
+    page: int = Query(default=1, ge=1, description="페이지 번호 (1부터 시작)"),
+    size: int = Query(default=10, ge=1, le=100, description="한 페이지당 개수 (1~100)"),
 ):
+    if state:
+        page_data = slice_page(repo.list_by_state(state), page, size)
+    else:
+        page_data = repo.page(page=page, size=size)
 
-    # 상태조건이 없으면 전체 목록 조회, 상태 조건이 있으면 해당 상태만 조회
-    orders = repo.list_by_state(state) if state else repo.list()
-        
     return ApiResponse(
         code=200,
-        data=orders,
+        data=page_data,
     )
+
     
 # 주문(단건) 조회 (GET /order/{orderId})
 @router.get("/{orderId}", response_model=ApiResponse[OrderResponse])

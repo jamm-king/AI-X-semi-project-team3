@@ -1,12 +1,11 @@
-from fastapi import APIRouter, HTTPException, status
+from fastapi import APIRouter, HTTPException, Query, status
 from pydantic import Field, BaseModel
 
-from app.schemas import ApiResponse, BaseResponse
+from app.schemas import ApiResponse, BaseResponse, PageResponse
 from app.routers.deps import BuyerRepoDep
 from app.models.buyer import Buyer
 
 router = APIRouter(prefix="/buyer", tags=["Buyer"])
-
 
 # 판매처 응답
 class BuyerResponse(BaseResponse):
@@ -53,14 +52,27 @@ def create_buyer(buyer_data: BuyerCreate, repo: BuyerRepoDep):
 
 
 # 판매처 전체조회 (GET /buyer)
-@router.get("", response_model=ApiResponse[list[BuyerResponse]])
-def get_buyers(repo: BuyerRepoDep):
-    buyers = repo.list()
+# @router.get("", response_model=ApiResponse[list[BuyerResponse]])
+# def get_buyers(repo: BuyerRepoDep):
+#     buyers = repo.list()
+#     return ApiResponse(
+#         code=200,
+#         data=buyers,
+#    )
+
+# 판매처 전체조회 (GET /buyer) - 페이징 처리
+@router.get("", response_model=ApiResponse[PageResponse[BuyerResponse]])
+def get_buyers(
+    repo: BuyerRepoDep,
+    page: int = Query(default=1, ge=1, description="페이지 번호 (1부터 시작)"),
+    size: int = Query(default=10, ge=1, le=100, description="한 페이지당 개수 (1~100)"),
+):
+    page_data = repo.page(page=page, size=size)
     return ApiResponse(
         code=200,
-        data=buyers,
+        data=page_data,
     )
-
+    
 
 # 판매처(단건) 조회 (GET /buyer/{buyerId})
 @router.get("/{buyerId}", response_model=ApiResponse[BuyerResponse])
@@ -128,3 +140,5 @@ def delete_buyer(buyerId: int, repo: BuyerRepoDep):
         code=200,
         data=None,
     )
+
+

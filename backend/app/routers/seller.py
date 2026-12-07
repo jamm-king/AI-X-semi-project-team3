@@ -54,13 +54,24 @@ def create_seller(seller_data: SellerCreate, repo: SellerRepoDep):
 
 # 매입처 전체조회 (GET /seller)
 @router.get("", response_model=ApiResponse[list[SellerResponse]])
-def get_sellers(repo: SellerRepoDep):
-    sellers = repo.list()
+# def get_sellers(repo: SellerRepoDep):
+#     sellers = repo.list()
+#     return ApiResponse(
+#         code=200,
+#         data=sellers,
+#     )
+
+# 판매처 전체조회 (GET /buyer) - 페이징 처리
+@router.get("", response_model=ApiResponse[PageResponse[SellerResponse]])
+def get_sellers(
+    repo: SellerRepoDep,
+    page: int = Query(default=1, ge=1, description="페이지 번호"),
+    size: int = Query(default=10, ge=1, le=100, description="한 페이지당 개수"),
+):
     return ApiResponse(
         code=200,
-        data=sellers,
+        data=repo.page(page=page, size=size),
     )
-
 
 # 매입처(단건) 조회 (GET /seller/{sellerId})
 @router.get("/{sellerId}", response_model=ApiResponse[SellerResponse])
