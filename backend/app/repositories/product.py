@@ -14,6 +14,21 @@ class ProductRepository(BaseRepository[Product]):
             select(Product).where(Product.product_code == code)
         )
 
+    def find_by_name(self, name: str) -> Product | None:
+        return self.session.scalar(
+            select(Product).where(Product.name == name)
+        )
+
+    def _check_unique(self, obj: Product) -> None:
+        with self.session.no_autoflush:
+            for value, label, find in (
+                (obj.product_code, "상품코드", self.find_by_code),
+                (obj.name, "상품명", self.find_by_name),
+            ):
+                found = find(value) if value else None
+                if found is not None and found.id != obj.id:
+                    raise ValueError(f"이미 있는 {label}입니다: {value}")
+
     def search(self, keyword: str) -> list[Product]:
         stmt = select(Product).where(self._matches(keyword))
         return list(self.session.scalars(stmt.order_by(Product.id)))
@@ -50,7 +65,12 @@ class ProductRepository(BaseRepository[Product]):
     def add(self, obj: Product) -> Product:
         if not obj.product_code:
             obj.product_code = self.next_code()
+        self._check_unique(obj)
         return super().add(obj)
+
+    def update(self, obj: Product) -> Product:
+        self._check_unique(obj)
+        return super().update(obj)
 
     def delete(self, id: int) -> None:
         product = self._get_or_raise(Product, id)
