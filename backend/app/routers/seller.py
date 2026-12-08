@@ -126,7 +126,13 @@ def delete_seller(sellerId: int, repo: SellerRepoDep):
             status_code=status.HTTP_404_NOT_FOUND,
             detail="삭제할 매입처를 찾을 수 없습니다.",
         )
-    repo.delete(sellerId)
+    try:
+        repo.delete(sellerId)
+    except ValueError as e:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=str(e),
+        )
 
     return ApiResponse(
         code=200,

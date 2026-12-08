@@ -1,4 +1,4 @@
-from app.repositories.base import BaseRepository, Page
+from app.repositories.base import BaseRepository, DailyTotal, Page
 from app.repositories.buyer import BuyerRepository
 from app.repositories.demand import DemandRepository
 from app.repositories.inbound import InboundRepository
@@ -12,6 +12,7 @@ from app.repositories.userlog import UserLogRepository
 __all__ = [
     "BaseRepository",
     "Page",
+    "DailyTotal",
     "BuyerRepository",
     "DemandRepository",
     "InboundRepository",

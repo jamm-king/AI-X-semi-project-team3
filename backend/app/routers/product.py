@@ -84,16 +84,14 @@ async def create_product(
         category=product_data.category,
         image=None,  # 이미지 URL은 나중에 Service에서 처리
     )
-    new_product = repo.add(product_obj)
-
-    # 이미지가 존재하고 파일이름이 존재하면(즉, 이미지가 전달되었으면)
-    # ProductImageService.create()를 호출하여 이미지 저장
-    if image and image.filename:
-        file_bytes = await image.read()
-        if file_bytes:  # 파일이름만 있고 내용 텅빈(0byte) 파일이면 저장하지 않음
-            # image=None 상태의 new_product와 읽어들인 이미지 데이터를 보냄
-            # 서버(또는 S3)에 이미지저장하고 DB의 image업데이트한 뒤 Product객체 반환
-            new_product = image_service.create(product=new_product, data=file_bytes)
+    file_bytes = await image.read() if image and image.filename else None
+    try:
+        new_product = image_service.create(product=product_obj, data=file_bytes)
+    except ValueError as e:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=str(e),
+        )
 
     return ApiResponse(
         code=200,
@@ -182,17 +180,23 @@ async def update_product(
     # 텍스트 정보 업데이트
     existing_product.name = product_data.name
     existing_product.category = product_data.category
-    updated_product = repo.update(existing_product)
+    try:
+        updated_product = repo.update(existing_product)
 
-    # 새 이미지가 함께 첨부된 경우 이미지까지 한 번에 교체
-    if image and image.filename:
-        file_bytes = await image.read()
-        if file_bytes:
-            # 어떤 상품인지(product_id)와 새 이미지 데이터(data)를 전달하여 교체
-            updated_product = image_service.replace(
-                product_id=updated_product.id,
-                data=file_bytes,
-            )
+        # 새 이미지가 함께 첨부된 경우 이미지까지 한 번에 교체
+        if image and image.filename:
+            file_bytes = await image.read()
+            if file_bytes:
+                # 어떤 상품인지(product_id)와 새 이미지 데이터(data)를 전달하여 교체
+                updated_product = image_service.replace(
+                    product_id=updated_product.id,
+                    data=file_bytes,
+                )
+    except ValueError as e:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=str(e),
+        )
 
     return ApiResponse(
         code=200,
@@ -214,7 +218,18 @@ async def update_product_image(
             detail="빈 이미지 파일은 업로드할 수 없습니다.",
         )
 
-    updated_product = image_service.replace(product_id=productId, data=file_bytes)
+    try:
+        updated_product = image_service.replace(product_id=productId, data=file_bytes)
+    except LookupError as e:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=str(e),
+        )
+    except ValueError as e:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=str(e),
+        )
 
     return ApiResponse(
         code=200,
@@ -232,7 +247,13 @@ def delete_product(productId: int, repo: ProductRepoDep):
             detail="삭제할 상품을 찾을 수 없습니다.",
         )
 
-    repo.delete(productId)
+    try:
+        repo.delete(productId)
+    except ValueError as e:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=str(e),
+        )
 
     return ApiResponse(
         code=200,
