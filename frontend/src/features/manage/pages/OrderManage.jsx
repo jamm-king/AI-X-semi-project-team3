@@ -107,7 +107,7 @@ const OrderManage = () => {
     };
 
     await execRequest(async () => {
-      await api.post("/order", { data: payload });
+      await api.post("/order", payload);
       setOrderDetails([
         { key: nextDetailKey.current++, productId: "", qty: "" },
       ]);
@@ -140,7 +140,7 @@ const OrderManage = () => {
     };
 
     await execRequest(async () => {
-      await api.put("/order", { data: payload });
+      await api.put("/order", payload);
       resetEdit();
     }, "수정에 실패했습니다.");
   };
