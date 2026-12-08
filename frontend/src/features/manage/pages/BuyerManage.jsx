@@ -20,13 +20,12 @@ async function fetchBuyerData(page, pageSize) {
   return { buyers };
 }
 
-const today = () => new Date().toISOString().slice(0, 10);
-const toDateInput = (v) => (v ? String(v).slice(0, 10) : today());
 const COLUMNS = [
   { key: "name", label: "판매처" },
   { key: "manager", label: "담당자" },
   { key: "phone", label: "연락처" },
   { key: "email", label: "이메일" },
+  { key: "actions", label: "관리", className: "text-center" },
 ];
 
 function buildBuyerPayload({ name, manager, email, phone }) {
@@ -65,7 +64,10 @@ const BuyerManage = () => {
 
     await execRequest(async () => {
       await api.post("/buyer", { data: payload });
-      setQty("");
+      setName("");
+      setManager("");
+      setPhone("");
+      setEmail("");
     }, "등록에 실패했습니다.");
   };
 
@@ -118,6 +120,7 @@ const BuyerManage = () => {
             id="buyer-name"
             type="text"
             className="manage-input"
+            placeholder="예: 뷰티스토어"
             value={name}
             onChange={(e) => setName(e.target.value)}
           />
@@ -127,6 +130,7 @@ const BuyerManage = () => {
             id="buyer-manager"
             type="text"
             className="manage-input"
+            placeholder="예: 김민지"
             value={manager}
             onChange={(e) => setManager(e.target.value)}
           />
@@ -136,6 +140,7 @@ const BuyerManage = () => {
             id="buyer-phone"
             type="text"
             className="manage-input"
+            placeholder="예: 010-1234-5678"
             value={phone}
             onChange={(e) => setPhone(e.target.value)}
           />
@@ -145,6 +150,7 @@ const BuyerManage = () => {
             id="buyer-email"
             type="text"
             className="manage-input"
+            placeholder="예: minji@example.com"
             value={email}
             onChange={(e) => setEmail(e.target.value)}
           />
