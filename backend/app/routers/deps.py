@@ -1,4 +1,3 @@
-# 공통 의존성 파일
 from typing import Annotated, TypeVar
 
 from fastapi import Depends
@@ -14,7 +13,7 @@ from app.repositories.outbound import OutboundRepository
 from app.repositories.product import ProductRepository
 from app.repositories.seller import SellerRepository
 from app.routers.auth import get_current_user
-from app.repositories.demand import DemandRepository  # 확인
+from app.repositories.demand import DemandRepository 
 
 RepoT = TypeVar("RepoT", bound=BaseRepository)
 
@@ -38,4 +37,4 @@ SellerRepoDep = repo_dep(SellerRepository)
 InboundRepoDep = repo_dep(InboundRepository)
 OutboundRepoDep = repo_dep(OutboundRepository)
 ProcessorDep = repo_dep(FileProcessor)
-DemandRepoDep = repo_dep(DemandRepository) # 확인
+DemandRepoDep = repo_dep(DemandRepository)
