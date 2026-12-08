@@ -1,12 +1,11 @@
-import React, { useContext, useState } from 'react'
+import { useContext, useState } from 'react'
 import { AuthContext } from './AuthContext'
 import './Auth.css';
 import { Link, useNavigate } from 'react-router-dom';
-import axios from 'axios';
-import { API_BASE_URL } from '../../api/axios';
+import { auth } from '../../api/axios';
 
 const Signup = () => {
-  const { login } = useContext(AuthContext);
+  const { login, loading } = useContext(AuthContext);
   const navigate = useNavigate();
 
   const [email, setEmail] = useState("");
@@ -16,25 +15,17 @@ const Signup = () => {
     e.preventDefault();
 
     try {
-      const { data } = await axios.post(
-        url=API_BASE_URL + "/signup",
-        data={
-          email,
-          password
-        },
-        config={
-          withCredentials: true
-        }
-      );
+      await auth.post("/signup", { email, password });
       alert("회원가입 성공\n로그인 후 대시보드로 이동합니다");
-    } catch(error) {
+    } catch {
       alert("회원가입 실패");
+      return;
     }
     try {
-      await login(data.email, data.password);
+      await login(email, password);
       navigate("/dashboard", { replace: true })
-    } catch(error) {
-      alert("로그인 실패");
+    } catch {
+      alert("가입은 완료됐지만 자동 로그인에 실패했습니다. 직접 로그인해 주세요.");
     }
   };
 
@@ -67,12 +58,12 @@ const Signup = () => {
           </div>
           <form onSubmit={handleSubmit}>
             <label>이메일<br />
-              <input type="text" placeholder="newuser@company.com" onChange={(e)=>{setEmail(e.value)}} value={email} />
+              <input type="email" name="email" maxLength={100} placeholder="newuser@company.com" onChange={(e) => setEmail(e.target.value)} value={email} required />
             </label><br />
             <label>비밀번호<br />
-              <input type="text" placeholder="8자 이상, 숫자와 특수문자 포함" onChange={(e)=>{setPassword(e.value)}} value={password} />
+              <input type="password" name="password" minLength={4} maxLength={50} placeholder="4~50자" onChange={(e) => setPassword(e.target.value)} value={password} required />
             </label><br />
-            <button type="submit">가입하기</button>
+            <button type="submit" disabled={loading}>가입하기</button>
           </form>
         </div>
       </section>
