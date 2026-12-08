@@ -8,13 +8,35 @@ from sqlalchemy import Select, func, select
 from sqlalchemy.orm import Session
 
 from app.db import Base
-from app.enums import LogTarget, LogType
+from app.enums import LogTarget, LogType, OutboundType
 from app.models import UserLog
 
 T= TypeVar("T", bound=Base)
 M = TypeVar("M", bound= Base)
 
 MAX_PAGE_SIZE = 100
+
+
+class NotFoundError(LookupError, ValueError):
+    pass
+
+
+@dataclass
+class DailyTotal:
+    date: dt.date
+    product_id: int
+    qty: int
+    partner_id: int | None = None
+    partner_name: str | None = None
+    type: OutboundType | None = None
+
+
+def to_date(value: dt.date | str) -> dt.date:
+    if isinstance(value, dt.datetime):
+        return value.date()
+    if isinstance(value, dt.date):
+        return value
+    return dt.date.fromisoformat(value)
 
 @dataclass
 class Page(Generic[T]):
@@ -56,6 +78,22 @@ class BaseRepository(Generic[T]):
         )
         return Page(items = list(rows), total=total or 0, page=page,size = size)
 
+    def _in_period(
+        self,
+        stmt: Select,
+        column,
+        start: dt.date | None,
+        end: dt.date | None,
+    ) -> Select:
+        if start is not None:
+            first = dt.datetime.combine(start, dt.time.min)
+            stmt = stmt.where(column >= first)
+        if end is not None:
+            next_day = end + dt.timedelta(days=1)
+            after = dt.datetime.combine(next_day, dt.time.min)
+            stmt = stmt.where(column < after)
+        return stmt
+
     def add(self, obj:T)->T:
         with self._transaction():
             self.session.add(obj)
@@ -89,7 +127,7 @@ class BaseRepository(Generic[T]):
             model, id, with_for_update=True if lock else None
         )
         if obj is None:
-            raise LookupError(
+            raise NotFoundError(
                 f"{model.__tablename__} {id}번을 찾을 수 없습니다."
             )
         return obj

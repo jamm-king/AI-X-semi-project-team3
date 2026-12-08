@@ -14,7 +14,9 @@ if TYPE_CHECKING:
 class Order(Base):
     __tablename__ = 'order'
 
-    order_date: Mapped[dt.datetime] = mapped_column(DateTime,nullable=False)
+    order_date: Mapped[dt.datetime] = mapped_column(
+        DateTime, nullable=False, index=True
+    )
     state: Mapped[OrderState] = mapped_column(enum_column(OrderState), nullable=False, default=OrderState.RECEIVED)
     buyer_id: Mapped[int] = mapped_column(ForeignKey("buyer.id"), nullable=False)
 
