@@ -1,7 +1,8 @@
+import datetime as dt
 from sqlalchemy import or_, select
 from app.enums import LogTarget, LogType
 from app.models import Inbound, Product, Seller
-from app.repositories.base import BaseRepository
+from app.repositories.base import BaseRepository, Page
 from app.repositories.inputs import InboundCreate, to_datetime
 
 class InboundRepository(BaseRepository[Inbound]):
@@ -69,3 +70,25 @@ class InboundRepository(BaseRepository[Inbound]):
                     Product.product_code.like(pattern),))
             .order_by(Inbound.inbound_date.desc(), Inbound.id.desc()))
         return list(self.session.scalars(stmt))
+
+    def page_search(
+        self,
+        keyword: str | None = None,
+        start_date: dt.date | None = None,
+        end_date: dt.date | None = None,
+        page: int = 1,
+        size: int = 20,
+    ) -> Page[Inbound]:
+        stmt = select(Inbound)
+        if keyword:
+            pattern = f"%{keyword}%"
+            stmt = stmt.join(Inbound.product).where(
+                or_(
+                    Product.name.like(pattern),
+                    Product.product_code.like(pattern),
+                )
+            )
+        stmt = self._in_period(
+            stmt, Inbound.inbound_date, start_date, end_date
+        )
+        return self._page(stmt, page, size)

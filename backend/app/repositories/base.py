@@ -16,6 +16,10 @@ M = TypeVar("M", bound= Base)
 
 MAX_PAGE_SIZE = 100
 
+
+class NotFoundError(LookupError, ValueError):
+    pass
+
 @dataclass
 class Page(Generic[T]):
     items:"list[T]"
@@ -56,6 +60,22 @@ class BaseRepository(Generic[T]):
         )
         return Page(items = list(rows), total=total or 0, page=page,size = size)
 
+    def _in_period(
+        self,
+        stmt: Select,
+        column,
+        start: dt.date | None,
+        end: dt.date | None,
+    ) -> Select:
+        if start is not None:
+            first = dt.datetime.combine(start, dt.time.min)
+            stmt = stmt.where(column >= first)
+        if end is not None:
+            next_day = end + dt.timedelta(days=1)
+            after = dt.datetime.combine(next_day, dt.time.min)
+            stmt = stmt.where(column < after)
+        return stmt
+
     def add(self, obj:T)->T:
         with self._transaction():
             self.session.add(obj)
@@ -89,7 +109,7 @@ class BaseRepository(Generic[T]):
             model, id, with_for_update=True if lock else None
         )
         if obj is None:
-            raise LookupError(
+            raise NotFoundError(
                 f"{model.__tablename__} {id}번을 찾을 수 없습니다."
             )
         return obj
