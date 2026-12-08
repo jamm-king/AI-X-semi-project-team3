@@ -1,0 +1,163 @@
+/* 재고 시뮬레이션 페이지 스타일 */
+.simulation-page {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.simulation-header {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.simulation-title {
+  margin: 0;
+  font-size: 22px;
+  font-weight: 700;
+  color: #1b2433;
+}
+
+.simulation-desc {
+  margin: 0;
+  font-size: 13px;
+  color: #64748b;
+}
+
+.simulation-alert {
+  padding: 10px 14px;
+  border-radius: 8px;
+  background-color: #fef2f2;
+  border: 1px solid #fecaca;
+  color: #b91c1c;
+  font-size: 13px;
+}
+
+/* 시뮬레이션 입력 폼 카드 */
+.simulation-form-card {
+  background-color: #ffffff;
+  border: 1px solid #e2e8f0;
+  border-radius: 12px;
+  padding: 16px 20px;
+}
+
+.simulation-form-grid {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 14px;
+}
+
+.simulation-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 160px;
+  flex: 1 1 180px;
+}
+
+.simulation-field--wide {
+  flex: 2 1 240px;
+}
+
+.simulation-field--narrow {
+  max-width: 130px;
+  flex: 0 1 130px;
+}
+
+.simulation-label {
+  font-size: 12px;
+  font-weight: 600;
+  color: #475569;
+}
+
+.simulation-date-range {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.simulation-range-sep {
+  color: #64748b;
+  font-size: 13px;
+}
+
+.simulation-input,
+.simulation-select {
+  height: 38px;
+  padding: 0 12px;
+  border: 1px solid #cbd5e1;
+  border-radius: 8px;
+  background-color: #ffffff;
+  color: #1e293b;
+  font-size: 13px;
+  outline: none;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.simulation-input:focus,
+.simulation-select:focus {
+  border-color: #0f766e;
+  box-shadow: 0 0 0 3px rgba(15, 118, 110, 0.12);
+}
+
+.simulation-actions {
+  display: flex;
+  align-items: center;
+}
+
+.simulation-submit-btn {
+  height: 38px;
+  padding: 0 18px;
+  border: none;
+  border-radius: 8px;
+  background-color: #0f766e;
+  color: #ffffff;
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color 0.15s ease;
+}
+
+.simulation-submit-btn:hover:not(:disabled) {
+  background-color: #115e59;
+}
+
+.simulation-submit-btn:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+/* 예측 재고량 그래프 카드 */
+.simulation-chart-card {
+  background-color: #ffffff;
+  border: 1px solid #e2e8f0;
+  border-radius: 12px;
+  overflow: hidden;
+}
+
+.simulation-chart-header {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 16px 20px;
+  border-bottom: 1px solid #e2e8f0;
+}
+
+.simulation-chart-title {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 700;
+  color: #1b2433;
+}
+
+.simulation-chart-subtitle {
+  font-size: 12px;
+  color: #64748b;
+}
+
+.simulation-chart-body {
+  padding: 20px;
+  min-height: 360px;
+}
