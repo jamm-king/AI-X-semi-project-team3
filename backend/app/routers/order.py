@@ -111,7 +111,7 @@ def update_order(order_data: OrderUpdate, repo: OrderRepoDep):
         )
 
     try:
-        updated_order = repo.update(order_id=order_data.id, data=order_data)
+        updated_order = repo.change(order_id=order_data.id, data=order_data)
     except ValueError as e:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
@@ -133,7 +133,13 @@ def delete_order(orderId: int, repo: OrderRepoDep):
             detail="삭제할 주문 내역을 찾을 수 없습니다.",
         )
 
-    repo.delete(orderId)
+    try:
+        repo.delete(orderId)
+    except ValueError as e:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=str(e),
+        )
 
     return ApiResponse(
         code=200,

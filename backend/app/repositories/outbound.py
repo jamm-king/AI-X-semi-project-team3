@@ -1,8 +1,8 @@
 import datetime as dt
-from sqlalchemy import or_, select
+from sqlalchemy import func, or_, select
 from app.enums import LogTarget, LogType, OrderState, OutboundType
-from app.models import Order, OrderProduct, Outbound, Product
-from app.repositories.base import BaseRepository
+from app.models import Buyer, Order, OrderProduct, Outbound, Product
+from app.repositories.base import BaseRepository, DailyTotal, Page, to_date
 from app.repositories.inputs import OutboundCreate, to_datetime
 
 
@@ -65,22 +65,23 @@ class OutboundRepository(BaseRepository[Outbound]):
         return outbound
 
     def change(self, outbound_id: int, data: OutboundCreate) -> Outbound:
-        if data.qty <= 0:
+        if not data.qty or data.qty <= 0:
             raise ValueError("출고 수량은 1개 이상이어야 합니다.")
         with self._transaction():
             outbound = self._get_or_raise(Outbound, outbound_id, lock=True)
+            product_id = data.productId or outbound.product_id
             item = outbound.item
             order = None
             if item is not None:
                 order = self._get_or_raise(Order, item.order_id, lock=True)
-                if data.productId != item.product_id:
+                if product_id != item.product_id:
                     raise ValueError("주문으로 나간 출고는 상품을 바꿀 수 없습니다.")
                 if data.qty > item.order_qty:
                     raise ValueError(
                         f"주문 수량 {item.order_qty}개보다 많이 출고할 수 없습니다."
                     )
             old = self._get_or_raise(Product, outbound.product_id, lock=True)
-            if old.id == data.productId:
+            if old.id == product_id:
                 diff = data.qty - outbound.outbound_qty
                 if diff > 0:
                     old.decrease_qty(diff)
@@ -88,11 +89,11 @@ class OutboundRepository(BaseRepository[Outbound]):
                     old.increase_qty(-diff)
             else:
                 old.increase_qty(outbound.outbound_qty)
-                new = self._get_or_raise(Product, data.productId, lock=True)
+                new = self._get_or_raise(Product, product_id, lock=True)
                 new.decrease_qty(data.qty)
             outbound.outbound_qty = data.qty
             outbound.outbound_date = to_datetime(data.date)
-            outbound.product_id = data.productId
+            outbound.product_id = product_id
             if item is not None:
                 item.update_state()
                 order.update_state()
@@ -124,17 +125,64 @@ class OutboundRepository(BaseRepository[Outbound]):
                 self._log(LogType.UPDATE, LogTarget.ORDER_PRODUCT)
                 self._log(LogType.UPDATE, LogTarget.ORDER)
 
-    def search(self, keyword: str) -> list[Outbound]:
+    @staticmethod
+    def _matches(keyword: str):
         pattern = f"%{keyword}%"
-        stmt = (
-            select(Outbound)
-            .join(Outbound.product)
-            .where(
-                or_(
-                    Product.name.like(pattern),
-                    Product.product_code.like(pattern),
-                )
-            )
-            .order_by(Outbound.outbound_date.desc(), Outbound.id.desc())
+        return or_(
+            Product.name.like(pattern),
+            Product.product_code.like(pattern),
         )
-        return list(self.session.scalars(stmt))
+
+    def page_search(
+        self,
+        keyword: str | None = None,
+        start_date: dt.date | None = None,
+        end_date: dt.date | None = None,
+        page: int = 1,
+        size: int = 20,
+    ) -> Page[Outbound]:
+        stmt = select(Outbound)
+        if keyword:
+            stmt = stmt.join(Outbound.product).where(self._matches(keyword))
+        stmt = self._in_period(
+            stmt, Outbound.outbound_date, start_date, end_date
+        )
+        return self._page(stmt, page, size)
+
+    def daily_totals(
+        self, start_date: dt.date, end_date: dt.date
+    ) -> list[DailyTotal]:
+        day = func.date(Outbound.outbound_date)
+        stmt = (
+            select(
+                day,
+                Outbound.product_id,
+                Outbound.type,
+                Buyer.id,
+                Buyer.name,
+                func.sum(Outbound.outbound_qty),
+            )
+            .outerjoin(Outbound.item)
+            .outerjoin(OrderProduct.order)
+            .outerjoin(Order.buyer)
+            .group_by(
+                day, Outbound.product_id, Outbound.type, Buyer.id, Buyer.name
+            )
+            .order_by(day)
+        )
+        stmt = self._in_period(
+            stmt, Outbound.outbound_date, start_date, end_date
+        )
+        return [
+            DailyTotal(
+                date=to_date(date),
+                product_id=product_id,
+                qty=int(qty),
+                partner_id=buyer_id,
+                partner_name=buyer_name,
+                type=type,
+            )
+            for date, product_id, type, buyer_id, buyer_name, qty in (
+                self.session.execute(stmt)
+            )
+        ]

@@ -1,3 +1,4 @@
+import datetime as dt
 from sqlalchemy import func, or_, select
 from app.enums import LogTarget, LogType
 from app.models import Demand, Inbound, OrderProduct, Outbound, Product
@@ -28,18 +29,6 @@ class ProductRepository(BaseRepository[Product]):
                 found = find(value) if value else None
                 if found is not None and found.id != obj.id:
                     raise ValueError(f"이미 있는 {label}입니다: {value}")
-
-    def search(self, keyword: str) -> list[Product]:
-        stmt = select(Product).where(self._matches(keyword))
-        return list(self.session.scalars(stmt.order_by(Product.id)))
-
-    def page(
-        self, page: int = 1, size: int = 20, keyword: str | None = None
-    ) -> Page[Product]:
-        stmt = select(Product)
-        if keyword:
-            stmt = stmt.where(self._matches(keyword))
-        return self._page(stmt, page, size)
 
     @staticmethod
     def _matches(keyword: str):
@@ -86,3 +75,19 @@ class ProductRepository(BaseRepository[Product]):
                 f"'{product.name}' 상품은 {' · '.join(used)} 기록이 있어 삭제할 수 없습니다."
             )
         super().delete(id)
+
+    def page_search(
+        self,
+        keyword: str | None = None,
+        start_date: dt.date | None = None,
+        end_date: dt.date | None = None,
+        page: int = 1,
+        size: int = 20,
+    ) -> Page[Product]:
+        stmt = select(Product)
+        if keyword:
+            stmt = stmt.where(self._matches(keyword))
+        stmt = self._in_period(
+            stmt, Product.created_at, start_date, end_date
+        )
+        return self._page(stmt, page, size)

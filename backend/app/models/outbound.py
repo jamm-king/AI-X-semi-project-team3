@@ -17,7 +17,7 @@ class Outbound(Base):
 
     outbound_qty: Mapped[int] = mapped_column(Integer, nullable=False)
     outbound_date: Mapped[dt.datetime] = mapped_column(
-        DateTime, nullable=False
+        DateTime, nullable=False, index=True
     )
     type: Mapped[OutboundType] = mapped_column(
         enum_column(OutboundType), nullable=False
