@@ -8,7 +8,7 @@ from sqlalchemy import Select, func, select
 from sqlalchemy.orm import Session
 
 from app.db import Base
-from app.enums import LogTarget, LogType
+from app.enums import LogTarget, LogType, OutboundType
 from app.models import UserLog
 
 T= TypeVar("T", bound=Base)
@@ -19,6 +19,24 @@ MAX_PAGE_SIZE = 100
 
 class NotFoundError(LookupError, ValueError):
     pass
+
+
+@dataclass
+class DailyTotal:
+    date: dt.date
+    product_id: int
+    qty: int
+    partner_id: int | None = None
+    partner_name: str | None = None
+    type: OutboundType | None = None
+
+
+def to_date(value: dt.date | str) -> dt.date:
+    if isinstance(value, dt.datetime):
+        return value.date()
+    if isinstance(value, dt.date):
+        return value
+    return dt.date.fromisoformat(value)
 
 @dataclass
 class Page(Generic[T]):

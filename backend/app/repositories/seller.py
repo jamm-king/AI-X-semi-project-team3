@@ -12,6 +12,14 @@ class SellerRepository(BaseRepository[Seller]):
     def find_by_name(self, name:str)-> Seller | None:
               return self.session.scalar(select(Seller).where(Seller.name == name))
 
+    @staticmethod
+    def _matches(keyword: str):
+        pattern = f"%{keyword}%"
+        return or_(
+            Seller.name.like(pattern),
+            Seller.manager.like(pattern),
+        )
+
     def page_search(
         self,
         keyword: str | None = None,
@@ -22,13 +30,7 @@ class SellerRepository(BaseRepository[Seller]):
     ) -> Page[Seller]:
         stmt = select(Seller)
         if keyword:
-            pattern = f"%{keyword}%"
-            stmt = stmt.where(
-                or_(
-                    Seller.name.like(pattern),
-                    Seller.manager.like(pattern),
-                )
-            )
+            stmt = stmt.where(self._matches(keyword))
         stmt = self._in_period(
             stmt, Seller.created_at, start_date, end_date
         )

@@ -45,11 +45,6 @@ class OrderRepository(BaseRepository[Order]):
                 self._log(LogType.ADD, LogTarget.ORDER_PRODUCT)
         return order
 
-    def list_by_state(self, state: OrderState) -> list[Order]:
-        stmt = (select(Order).where(Order.state == state)
-            .order_by(Order.order_date.desc(), Order.id.desc()))
-        return list(self.session.scalars(stmt))
-
     def page_search(
         self,
         state: OrderState | None = None,

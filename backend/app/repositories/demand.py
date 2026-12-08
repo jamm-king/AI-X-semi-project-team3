@@ -1,3 +1,5 @@
+import datetime as dt
+
 from sqlalchemy import select
 from app.enums import LogTarget, LogType
 from app.models import Demand
@@ -16,3 +18,10 @@ class DemandRepository(BaseRepository[Demand]):
             self.session.flush()
             for _ in rows:
                 self._log(LogType.ADD)
+
+    def list_in_period(
+        self, start_date: dt.date, end_date: dt.date
+    ) -> list[Demand]:
+        stmt = select(Demand).order_by(Demand.date, Demand.product_id)
+        stmt = self._in_period(stmt, Demand.date, start_date, end_date)
+        return list(self.session.scalars(stmt))

@@ -1,8 +1,8 @@
 import datetime as dt
-from sqlalchemy import or_, select
+from sqlalchemy import func, or_, select
 from app.enums import LogTarget, LogType
 from app.models import Inbound, Product, Seller
-from app.repositories.base import BaseRepository, Page
+from app.repositories.base import BaseRepository, DailyTotal, Page, to_date
 from app.repositories.inputs import InboundCreate, to_datetime
 
 class InboundRepository(BaseRepository[Inbound]):
@@ -60,16 +60,13 @@ class InboundRepository(BaseRepository[Inbound]):
             self._log(LogType.UPDATE, LogTarget.PRODUCT)
         return inbound
 
-    def search(self, keyword: str) -> list[Inbound]:
+    @staticmethod
+    def _matches(keyword: str):
         pattern = f"%{keyword}%"
-        stmt = (
-            select(Inbound)
-            .join(Inbound.product)
-            .where(or_(
-                    Product.name.like(pattern),
-                    Product.product_code.like(pattern),))
-            .order_by(Inbound.inbound_date.desc(), Inbound.id.desc()))
-        return list(self.session.scalars(stmt))
+        return or_(
+            Product.name.like(pattern),
+            Product.product_code.like(pattern),
+        )
 
     def page_search(
         self,
@@ -81,14 +78,40 @@ class InboundRepository(BaseRepository[Inbound]):
     ) -> Page[Inbound]:
         stmt = select(Inbound)
         if keyword:
-            pattern = f"%{keyword}%"
-            stmt = stmt.join(Inbound.product).where(
-                or_(
-                    Product.name.like(pattern),
-                    Product.product_code.like(pattern),
-                )
-            )
+            stmt = stmt.join(Inbound.product).where(self._matches(keyword))
         stmt = self._in_period(
             stmt, Inbound.inbound_date, start_date, end_date
         )
         return self._page(stmt, page, size)
+
+    def daily_totals(
+        self, start_date: dt.date, end_date: dt.date
+    ) -> list[DailyTotal]:
+        day = func.date(Inbound.inbound_date)
+        stmt = (
+            select(
+                day,
+                Inbound.product_id,
+                Seller.id,
+                Seller.name,
+                func.sum(Inbound.inbound_qty),
+            )
+            .join(Inbound.seller)
+            .group_by(day, Inbound.product_id, Seller.id, Seller.name)
+            .order_by(day)
+        )
+        stmt = self._in_period(
+            stmt, Inbound.inbound_date, start_date, end_date
+        )
+        return [
+            DailyTotal(
+                date=to_date(date),
+                product_id=product_id,
+                qty=int(qty),
+                partner_id=seller_id,
+                partner_name=seller_name,
+            )
+            for date, product_id, seller_id, seller_name, qty in (
+                self.session.execute(stmt)
+            )
+        ]

@@ -30,18 +30,6 @@ class ProductRepository(BaseRepository[Product]):
                 if found is not None and found.id != obj.id:
                     raise ValueError(f"이미 있는 {label}입니다: {value}")
 
-    def search(self, keyword: str) -> list[Product]:
-        stmt = select(Product).where(self._matches(keyword))
-        return list(self.session.scalars(stmt.order_by(Product.id)))
-
-    def page(
-        self, page: int = 1, size: int = 20, keyword: str | None = None
-    ) -> Page[Product]:
-        stmt = select(Product)
-        if keyword:
-            stmt = stmt.where(self._matches(keyword))
-        return self._page(stmt, page, size)
-
     @staticmethod
     def _matches(keyword: str):
         pattern = f"%{keyword}%"

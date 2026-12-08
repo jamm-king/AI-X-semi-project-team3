@@ -11,7 +11,9 @@ if TYPE_CHECKING:
 class Demand(Base):
     __tablename__ = "demand"
 
-    date: Mapped[dt.datetime] = mapped_column(DateTime, nullable = False)
+    date: Mapped[dt.datetime] = mapped_column(
+        DateTime, nullable=False, index=True
+    )
     demand_qty: Mapped[int] = mapped_column(Integer, nullable = False)
     product_id: Mapped[int] = mapped_column(
         ForeignKey("product.id"), nullable=False
