@@ -221,7 +221,7 @@
   min-height: 100%;
 }
 
-.layout .upload {
+.layout .topbar-right > button {
   display: inline-block;
   background-color: #ffffff;
   color: #000000;
@@ -231,6 +231,6 @@
   transition: background-color 0.18s ease, color 0.18s ease, transform 0.12s ease;
 }
 
-.layout .upload:hover {
+.layout .topbar-right > button:hover {
   background-color: #f6f6f4;
 }
