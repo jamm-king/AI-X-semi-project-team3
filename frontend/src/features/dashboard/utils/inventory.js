@@ -88,22 +88,23 @@ export function getInventoryRecommendations(
   demands,
   safetyRate = 0.2,
 ) {
-  const totals = new Map();
-  for (const demand of demands) {
-    const id = String(demand.productId ?? demand.product.id);
-    totals.set(id, (totals.get(id) ?? 0) + quantity(demand.demandQty));
-  }
+  const byProduct = new Map(demands.map((demand) => [
+    String(demand.productId ?? demand.product.id), demand,
+  ]));
 
   const recommendations = [];
   for (const product of products) {
-    const demandQty = totals.get(String(product.id));
-    if (demandQty === undefined) continue;
+    const demand = byProduct.get(String(product.id));
+    if (!demand) continue;
+    const demandQty = quantity(demand.demandQty);
+    const remainingDemandQty = Math.max(0, demandQty - quantity(demand.receivedOrderQty));
     const currentQty = quantity(product.qty);
-    const optimalQty = calculateOptimalQty(demandQty, safetyRate);
+    const optimalQty = calculateOptimalQty(remainingDemandQty, safetyRate);
     recommendations.push({
       product,
       currentQty,
       demandQty,
+      remainingDemandQty,
       optimalQty,
       recommendedOrderQty: calculateOrderQty(currentQty, optimalQty),
     });

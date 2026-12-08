@@ -1,4 +1,4 @@
-export default function InventoryAlert({ items, shortage }) {
+export default function InventoryAlert({ items, shortage, emptyMessage }) {
   const rows = items.filter((item) =>
     shortage
       ? item.currentQty < item.optimalQty
@@ -24,7 +24,7 @@ export default function InventoryAlert({ items, shortage }) {
       ))}
       {!rows.length && (
         <p>
-          {items.length ? "해당 상품이 없습니다." : "예측 데이터가 없습니다."}
+          {items.length ? "해당 상품이 없습니다." : emptyMessage}
         </p>
       )}
     </div>

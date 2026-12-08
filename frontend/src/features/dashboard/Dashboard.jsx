@@ -9,7 +9,7 @@ const Dashboard = () => {
   const {
     filters,
     setFilters,
-    changeDateRange,
+    changeStartDate,
     resetFilters,
     products,
     sellers,
@@ -18,8 +18,7 @@ const Dashboard = () => {
     loading,
     errorMsg,
     retry,
-    start,
-    end,
+    today,
   } = useDashboard();
 
   return (
@@ -33,11 +32,12 @@ const Dashboard = () => {
       <DashboardFilter
         filters={filters}
         setFilters={setFilters}
-        changeDateRange={changeDateRange}
+        changeStartDate={changeStartDate}
         resetFilters={resetFilters}
         products={products}
         sellers={sellers}
         buyers={buyers}
+        today={today}
       />
       {errorMsg && (
         <div className="dashboard-alert" role="alert">
@@ -47,11 +47,7 @@ const Dashboard = () => {
           </button>
         </div>
       )}
-      {!start ? (
-        <p role="status">종료일을 선택하세요.</p>
-      ) : (
-        loading && <p role="status">현황을 불러오는 중입니다.</p>
-      )}
+      {loading && <p role="status">현황을 불러오는 중입니다.</p>}
       {summary && (
         <>
           <div className="dashboard-summary-grid">
@@ -67,7 +63,7 @@ const Dashboard = () => {
                   <strong>{summary.outbound.toLocaleString()}개</strong>
                 </div>
                 <div className="summary-total-row">
-                  <span>재고량</span>
+                  <span>{filters.buyerId || filters.sellerId ? "관련 상품 재고" : "재고량"}</span>
                   <strong>{summary.stock.toLocaleString()}개</strong>
                 </div>
               </div>
@@ -90,20 +86,35 @@ const Dashboard = () => {
               </p>
             </SummaryCard>
             <SummaryCard
-              title="재고량"
+              title={filters.buyerId || filters.sellerId ? "관련 상품 재고" : "재고량"}
               summary={summary}
               color="gray"
               field="stock"
             >
-              <p>{end} 기준</p>
+              <p>{summary.stockDate} 기준</p>
             </SummaryCard>
           </div>
           <h3>수요 · 재고 예측</h3>
           <div className="dashboard-predict-grid">
-            <PredictionChart items={summary.recommendations} />
-            <PredictionChart items={summary.recommendations} inventory />
-            <InventoryAlert items={summary.recommendations} shortage />
-            <InventoryAlert items={summary.recommendations} />
+            <PredictionChart
+              items={summary.recommendations}
+              weekLabel={summary.forecastWeekStart + " ~ " + summary.forecastWeekEnd}
+              emptyMessage={summary.forecastEmptyMessage}
+            />
+            <PredictionChart
+              items={summary.recommendations}
+              emptyMessage={summary.forecastEmptyMessage}
+              inventory
+            />
+            <InventoryAlert
+              items={summary.recommendations}
+              emptyMessage={summary.forecastEmptyMessage}
+              shortage
+            />
+            <InventoryAlert
+              items={summary.recommendations}
+              emptyMessage={summary.forecastEmptyMessage}
+            />
           </div>
         </>
       )}
