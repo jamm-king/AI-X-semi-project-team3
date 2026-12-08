@@ -1,4 +1,4 @@
-import React, { useState } from 'react'
+import { useState } from 'react'
 import { createPortal } from 'react-dom';
 import { api } from '../../api/axios';
 import './Upload.css';
@@ -13,20 +13,24 @@ const Upload = ({ onClose }) => {
     }
 
     const data = new FormData();
-    data.append("imageFile", imageFile);
-    data.append("dataFile", dataFile);
+    if (imageFile) data.append("imageFile", imageFile);
+    if (dataFile) data.append("dataFile", dataFile);
 
-    const response = await api.post(
-      path="/upload",
-      data=data
-    )
-    
-    if(response.status !== "200") {
-      alert("데이터 업로드에 실패했습니다.")
-      return;
+    try {
+      const response = await api.post("/upload", data);
+      const { dataResult, imageResult } = response.data.data;
+      const errors = [...(dataResult?.errors ?? []), ...(imageResult?.errors ?? [])];
+      if (errors.length) {
+        alert(`업로드 중 오류 ${errors.length}건이 발생했습니다.\n${errors[0].rowNo}행: ${errors[0].message}`);
+      } else if ((dataFile && !dataResult) || (imageFile && !imageResult)) {
+        alert("빈 파일이 포함되어 있습니다.");
+      } else {
+        alert("데이터 업로드에 성공했습니다.");
+      }
+    } catch (error) {
+      const detail = error.response?.data?.detail;
+      alert(typeof detail === "string" ? detail : "데이터 업로드에 실패했습니다.");
     }
-
-    alert("데이터 업로드에 성공했습니다.");
   };
 
   const handleImageFileDrop = (e) => {
