@@ -84,7 +84,7 @@ const Searchbar = () => {
       <input
         type="text"
         className="searchbar-input"
-        placeholder="상품, 고객, 주문, 입출고 내역 검색"
+        placeholder="상품·입출고·거래처 검색"
         value={query}
         onChange={handleChange}
         onFocus={() => setIsOpen(true)}
