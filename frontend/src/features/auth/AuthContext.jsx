@@ -1,6 +1,5 @@
-import axios from "axios";
 import { createContext, useEffect, useRef, useState } from "react";
-import { api, API_BASE_URL } from "../../api/axios";
+import { api, auth } from "../../api/axios";
 
 export const AuthContext = createContext(null);
 
@@ -10,7 +9,7 @@ export const AuthProvider = ({ children }) => {
   const[loading, setLoading] = useState(true);
 
   const tokenRef = useRef(null);
-  const refershPromiseRef = useRef(null);
+  const refreshPromiseRef = useRef(null);
 
   const saveToken = (token) => {
     tokenRef.current = token;
@@ -23,35 +22,31 @@ export const AuthProvider = ({ children }) => {
   }
   
   const refreshAccessToken = async () => {
-    if (!refershPromiseRef.current) {
-      refershPromiseRef.current = axios.post(
-        url=API_BASE_URL + "/refresh",
-        data={},
-        config={ withCredentials: true }
-      ).then(({ data }) => {
+    if (!refreshPromiseRef.current) {
+      refreshPromiseRef.current = auth.post("/refresh").then(({ data }) => {
         saveToken(data.accessToken);
         setUserId(data.userId);
         return data.accessToken;
       }).finally(() => {
-        refershPromiseRef.current = null;
+        refreshPromiseRef.current = null;
       });
     }
-    return refershPromiseRef.current;
+    return refreshPromiseRef.current;
   }
 
   const login = async (email, password) => {
-    const { token } = await api.post("/login", {
+    const { data } = await auth.post("/login", {
       email,
       password
     });
 
-    saveToken(token.accessToken);
-    setUserId(token.userId);
+    saveToken(data.accessToken);
+    setUserId(data.userId);
   }
 
   const logout = async() => {
     try {
-      await api.post("/logout");
+      await auth.post("/logout");
     } finally {
       clearAuth();
     }

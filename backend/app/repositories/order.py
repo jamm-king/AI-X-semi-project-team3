@@ -1,5 +1,5 @@
 import datetime as dt
-from sqlalchemy import select
+from sqlalchemy import func, select
 from app.enums import LogTarget, LogType, OrderState
 from app.models import Buyer, Order, OrderProduct, Product
 from app.repositories.base import BaseRepository, Page
@@ -8,6 +8,64 @@ from app.repositories.inputs import OrderCreate, to_datetime
 class OrderRepository(BaseRepository[Order]):
     model = Order
     log_target = LogTarget.ORDER
+
+    def top_product_ids(
+        self, product_ids: set[int], start_date: dt.date, end_date: dt.date
+    ) -> list[int]:
+        stmt = (
+            select(OrderProduct.product_id)
+            .join(Order, Order.id == OrderProduct.order_id)
+            .where(OrderProduct.product_id.in_(product_ids))
+            .group_by(OrderProduct.product_id)
+            .order_by(func.sum(OrderProduct.order_qty).desc(), OrderProduct.product_id)
+            .limit(4)
+        )
+        ranked = list(self.session.scalars(
+            self._in_period(stmt, Order.order_date, start_date, end_date)
+        ))
+        return (ranked + sorted(product_ids.difference(ranked)))[:4]
+
+    def totals_by_product(
+        self, product_ids: set[int], start_date: dt.date, end_date: dt.date
+    ) -> dict[int, int]:
+        stmt = (
+            select(OrderProduct.product_id, func.sum(OrderProduct.order_qty))
+            .join(Order, Order.id == OrderProduct.order_id)
+            .where(OrderProduct.product_id.in_(product_ids))
+            .group_by(OrderProduct.product_id)
+        )
+        rows = self.session.execute(
+            self._in_period(stmt, Order.order_date, start_date, end_date)
+        )
+        return {product_id: qty for product_id, qty in rows}
+
+    def weekly_totals(
+        self, product_id: int, start_date: dt.date, end_date: dt.date
+    ) -> dict[dt.date, int]:
+        day = func.date(Order.order_date)
+        stmt = (
+            select(day, func.sum(OrderProduct.order_qty))
+            .join(OrderProduct, OrderProduct.order_id == Order.id)
+            .where(OrderProduct.product_id == product_id)
+            .group_by(day)
+        )
+        totals: dict[dt.date, int] = {}
+        for day_value, qty in self.session.execute(
+            self._in_period(stmt, Order.order_date, start_date, end_date)
+        ):
+            order_day = dt.date.fromisoformat(str(day_value))
+            week = order_day - dt.timedelta(days=order_day.weekday())
+            totals[week] = totals.get(week, 0) + qty
+        return totals
+
+    def first_order_date(self, product_id: int, end_date: dt.date) -> dt.date | None:
+        stmt = (
+            select(func.min(Order.order_date))
+            .join(OrderProduct, OrderProduct.order_id == Order.id)
+            .where(OrderProduct.product_id == product_id)
+        )
+        first = self.session.scalar(self._in_period(stmt, Order.order_date, None, end_date))
+        return first.date() if first is not None else None
 
     @staticmethod
     def _check_items(data: OrderCreate) -> list:

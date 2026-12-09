@@ -1,10 +1,11 @@
-import React, { useContext, useState } from 'react'
+import { useContext, useState } from 'react'
 import { AuthContext } from './AuthContext'
 import './Auth.css';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 
 const Login = () => {
-  const { login } = useContext(AuthContext);
+  const { login, loading } = useContext(AuthContext);
+  const navigate = useNavigate();
 
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -15,13 +16,14 @@ const Login = () => {
     try {
       await login(email, password);
       alert("로그인 성공");
-    } catch(error) {
+      navigate("/dashboard", { replace: true });
+    } catch {
       alert("로그인 실패");
     }
   };
 
   return (
-    <main>
+    <main className="auth-page">
       <section className="banner">
         <div className="banner-top">
           <p>
@@ -49,12 +51,12 @@ const Login = () => {
           </div>
           <form onSubmit={handleSubmit}>
             <label>이메일<br />
-              <input type="text" id="email" name="email" placeholder="name@company.com" onChange={(e)=>{setEmail(e.value)}} value={email} />
+              <input type="email" id="email" name="email" placeholder="name@company.com" onChange={(e) => setEmail(e.target.value)} value={email} required />
             </label><br />
             <label>비밀번호<br />
-              <input type="password" id="password" name="password" placeholder="비밀번호 입력" onChange={(e)=>{setPassword(e.value)}} value={password} />
+              <input type="password" id="password" name="password" placeholder="비밀번호 입력" onChange={(e) => setPassword(e.target.value)} value={password} required />
             </label><br />
-            <button type="submit">로그인</button>
+            <button type="submit" disabled={loading}>로그인</button>
           </form>
         </div>
       </section>

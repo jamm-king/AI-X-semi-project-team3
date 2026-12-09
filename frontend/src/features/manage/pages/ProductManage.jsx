@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { api } from "../../../api/axios";
 import "../Manage.css";
 import ManageLayout from "../components/ManageLayout";
@@ -8,10 +8,10 @@ import ManageTable from "../components/ManageTable";
 import RowActions from "../components/RowActions";
 import useManage from "../hooks/useManage";
 import useRowEdit from "../hooks/useRowEdit";
-import { fetchManageList } from "../api/fetchManageList";
+import { fetchManageRows } from "../api/fetchManageList";
 
 const EMPTY_DATA = { products: [] };
-const CATEGORIES = ["스킨케어", "클렌징", "선케어", "메이크업", "기타"];
+const CATEGORIES = ["토너", "클렌져", "선케어", "미스트", "크림", "소모품", "건강기능식품", "마스크팩", "에센스"];
 
 const COLUMNS = [
   { key: "이미지", label: "이미지" },
@@ -22,14 +22,18 @@ const COLUMNS = [
   { key: "관리", label: "관리", className: "text-center" },
 ];
 
-async function fetchData(page, pageSize) {
-  const products = await fetchManageList("/product", page + 1, pageSize);
+async function fetchData(page, pageSize, selectedId) {
+  const products = await fetchManageRows("/product", page + 1, pageSize, selectedId);
   return { products };
 }
 
-const ProductManage = () => {
-  const { items, page, setPage, pageSize, errorMsg, setErrorMsg, execRequest } =
-    useManage({ fetchData, emptyData: EMPTY_DATA });
+const ProductManage = ({ selectedId = null }) => {
+  const fetchRows = useCallback(
+    (page, pageSize) => fetchData(page, pageSize, selectedId),
+    [selectedId],
+  );
+  const { items, page, setPage, pageSize, errorMsg, setErrorMsg, execRequest, loading } =
+    useManage({ fetchData: fetchRows, emptyData: EMPTY_DATA });
   const { products } = items;
   const { draft, startEdit, updateDraft, resetEdit, isEditing, setDraft } =
     useRowEdit();
@@ -42,6 +46,7 @@ const ProductManage = () => {
   const [category, setCategory] = useState(CATEGORIES[0]);
   const [imageFile, setImageFile] = useState(null);
   const [imagePreview, setImagePreview] = useState("");
+
 
   const resetCreateForm = () => {
     setProductCode("");
@@ -85,7 +90,7 @@ const ProductManage = () => {
             fd.append("image", imageFile);
             return fd;
           })()
-        : { data: payload };
+        : payload;
       await api.post("/product", body);
       resetCreateForm();
     }, "상품 등록에 실패했습니다.");
@@ -138,7 +143,7 @@ const ProductManage = () => {
             fd.append("image", draft.file);
             return fd;
           })()
-        : { data: payload };
+        : payload;
       await api.put("/product", body);
       finishEdit();
     }, "상품 수정에 실패했습니다.");
@@ -251,6 +256,8 @@ const ProductManage = () => {
         </FormField>
       </ManageForm>
       <ManageTable
+        singleResult={selectedId !== null}
+        loading={loading}
         title="상품 목록"
         columns={COLUMNS}
         count={products.length}

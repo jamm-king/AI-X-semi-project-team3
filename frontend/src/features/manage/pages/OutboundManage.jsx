@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useCallback, useState } from "react";
 import { api } from "../../../api/axios";
 import "../Manage.css";
 import ManageLayout from "../components/ManageLayout";
@@ -8,7 +8,7 @@ import ManageTable from "../components/ManageTable";
 import RowActions from "../components/RowActions";
 import useManage from "../hooks/useManage";
 import useRowEdit from "../hooks/useRowEdit";
-import { fetchManageList } from "../api/fetchManageList";
+import { fetchManageList, fetchManageRows } from "../api/fetchManageList";
 
 const EMPTY_DATA = { outbounds: [], products: [], buyers: [] };
 const today = () => new Date().toISOString().slice(0, 10);
@@ -30,18 +30,22 @@ const COLUMNS = [
   { key: "관리", label: "관리", className: "text-center" },
 ];
 
-async function fetchData(page, pageSize) {
+async function fetchData(page, pageSize, selectedId) {
   const [outbounds, products, buyers] = await Promise.all([
-    fetchManageList("/outbound", page + 1, pageSize),
+    fetchManageRows("/outbound", page + 1, pageSize, selectedId),
     fetchManageList("/product", 1, 100),
     fetchManageList("/buyer", 1, 100),
   ]);
   return { outbounds: sortDesc(outbounds), products, buyers };
 }
 
-const OutboundManage = () => {
-  const { items, page, setPage, pageSize, errorMsg, setErrorMsg, execRequest } =
-    useManage({ fetchData, emptyData: EMPTY_DATA });
+const OutboundManage = ({ selectedId = null }) => {
+  const fetchRows = useCallback(
+    (page, pageSize) => fetchData(page, pageSize, selectedId),
+    [selectedId],
+  );
+  const { items, page, setPage, pageSize, errorMsg, setErrorMsg, execRequest, loading } =
+    useManage({ fetchData: fetchRows, emptyData: EMPTY_DATA });
   const { outbounds, products, buyers } = items;
   const { draft, startEdit, updateDraft, resetEdit, isEditing, setDraft } =
     useRowEdit();
@@ -97,7 +101,7 @@ const OutboundManage = () => {
     };
 
     await execRequest(async () => {
-      await api.post("/outbound", { data: payload });
+      await api.post("/outbound", payload);
       setQty("");
     }, "출고 등록에 실패했습니다.");
   };
@@ -168,7 +172,7 @@ const OutboundManage = () => {
     };
 
     await execRequest(async () => {
-      await api.put("/outbound", { data: payload });
+      await api.put("/outbound", payload);
       resetEdit();
     }, "출고 수정에 실패했습니다.");
   };
@@ -275,6 +279,8 @@ const OutboundManage = () => {
         </FormField>
       </ManageForm>
       <ManageTable
+        singleResult={selectedId !== null}
+        loading={loading}
         title="출고 내역"
         columns={COLUMNS}
         count={outbounds.length}

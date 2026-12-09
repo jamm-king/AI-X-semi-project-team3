@@ -1,6 +1,7 @@
 from io import BytesIO  # 메모리에 올라온 바이트 데이터를 파일 객체처럼 다루기
 
 from fastapi import APIRouter, File, HTTPException, UploadFile, status
+from starlette.concurrency import run_in_threadpool
 
 from app.routers.deps import ProcessorDep  # DB저장 의존성 객체(엑셀 파싱)
 from app.schemas import ApiResponse, BaseResponse
@@ -75,7 +76,8 @@ async def upload_files(
             data_bytes = await dataFile.read()  # 비동기로 읽어 바이트로 변환
             if data_bytes:  # 빈파일(0byte)가 아닐때 실행
                 # raw_data_res: 데이터를 읽어 가공한 결과물 (주로 판다스 DataFrame이나 데이터 모델 객체:표(엑셀)형태 or 전용객체)
-                raw_data_res = processor.run(  # FileProcessor run(엑셀파일 읽어 검증 후 DB에 한꺼번에 저장)
+                raw_data_res = await run_in_threadpool(
+                    processor.run,
                     file=BytesIO(
                         data_bytes
                     ),  # 바이트 데이터를 파일 형태로 만들어서 file에 담아 넘겨줌
@@ -90,7 +92,8 @@ async def upload_files(
         if has_image and imageFile is not None:
             image_bytes = await imageFile.read()
             if image_bytes:
-                raw_image_res = processor.load_images(  # 엑셀 사진을 추출에 상품에 연결
+                raw_image_res = await run_in_threadpool(
+                    processor.load_images,
                     file=BytesIO(
                         image_bytes
                     ),  # 바이트 데이터를 가상 파일로 감싸서 넘겨줌

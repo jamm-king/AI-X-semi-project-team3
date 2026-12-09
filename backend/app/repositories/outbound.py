@@ -10,6 +10,27 @@ class OutboundRepository(BaseRepository[Outbound]):
     model = Outbound
     log_target = LogTarget.OUTBOUND
 
+    def list_for_dashboard(
+        self, product_ids: set[int], start: dt.date, end: dt.date
+    ) -> list[Outbound]:
+        stmt = select(Outbound).where(Outbound.product_id.in_(product_ids))
+        return list(self.session.scalars(self._in_period(stmt, Outbound.outbound_date, start, end)))
+
+    def sum_qty(
+        self,
+        product_id: int,
+        start_date: dt.date,
+        end_date: dt.date | None = None,
+        *,
+        outbound_type: OutboundType | None = None,
+    ) -> int:
+        stmt = select(func.sum(Outbound.outbound_qty)).where(Outbound.product_id == product_id)
+        if outbound_type is not None:
+            stmt = stmt.where(Outbound.type == outbound_type)
+        return self.session.scalar(
+            self._in_period(stmt, Outbound.outbound_date, start_date, end_date)
+        ) or 0
+
     def ship_order(self, order_id: int) -> list[Outbound]:
         with self._transaction():
             order = self._get_or_raise(Order, order_id, lock=True)

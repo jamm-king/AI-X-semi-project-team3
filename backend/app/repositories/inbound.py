@@ -9,6 +9,31 @@ class InboundRepository(BaseRepository[Inbound]):
     model = Inbound
     log_target = LogTarget.INBOUND
 
+    def list_for_dashboard(
+        self, product_ids: set[int], start: dt.date, end: dt.date
+    ) -> list[Inbound]:
+        stmt = select(Inbound).where(Inbound.product_id.in_(product_ids))
+        return list(self.session.scalars(self._in_period(stmt, Inbound.inbound_date, start, end)))
+
+    def sum_qty(
+        self, product_id: int, start_date: dt.date, end_date: dt.date | None = None
+    ) -> int:
+        stmt = select(func.sum(Inbound.inbound_qty)).where(Inbound.product_id == product_id)
+        return self.session.scalar(
+            self._in_period(stmt, Inbound.inbound_date, start_date, end_date)
+        ) or 0
+
+    def list_seller_names(self, product_id: int, end_date: dt.date) -> list[str]:
+        stmt = (
+            select(Seller.name)
+            .join(Inbound, Inbound.seller_id == Seller.id)
+            .where(Inbound.product_id == product_id)
+            .distinct()
+        )
+        return list(self.session.scalars(
+            self._in_period(stmt, Inbound.inbound_date, None, end_date)
+        ))
+
     def register(self, data: InboundCreate) -> Inbound:
         with self._transaction():
             self._get_or_raise(Seller, data.sellerId)
