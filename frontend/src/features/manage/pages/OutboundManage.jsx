@@ -50,7 +50,6 @@ const OutboundManage = ({ selectedId = null }) => {
   const { items, page, setPage, pageSize, errorMsg, setErrorMsg, execRequest, loading } =
     useManage({ fetchData: fetchRows, emptyData: EMPTY_DATA });
   const { outbounds, products, buyers } = items;
-  console.log(outbounds);
   const { draft, startEdit, updateDraft, resetEdit, isEditing, setDraft } =
     useRowEdit();
   // 상단 신규 등록 폼 상태
