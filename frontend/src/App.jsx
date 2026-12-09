@@ -1,8 +1,4 @@
-import { useEffect, useState } from 'react'
-import heroImg from './assets/hero.png'
-import reactLogo from './assets/react.svg'
-import viteLogo from './assets/vite.svg'
-import { BrowserRouter, Route, Routes } from 'react-router-dom'
+import { BrowserRouter, Route, Routes, useSearchParams } from 'react-router-dom'
 import Layout from './layout/Layout'
 import './App.css';
 import Login from './features/auth/Login'
@@ -17,6 +13,13 @@ import Signup from './features/auth/Signup'
 import SellerManage from './features/manage/pages/SellerManage'
 import BuyerManage from './features/manage/pages/BuyerManage'
 
+function ManageRoute({ component: Component }) {
+  const [searchParams] = useSearchParams()
+  const selectedId = searchParams.get('id')
+
+  return <Component key={selectedId ?? ''} selectedId={selectedId} />
+}
+
 function App() {
   
 
@@ -29,12 +32,12 @@ function App() {
         <Route element={<Layout />}>
           <Route path="/dashboard" element={<Dashboard />} />
           <Route path="/simulation" element={<QtySimulation />} />
-          <Route path="/products" element={<ProductManage />} />
-          <Route path="/inbounds" element={<InboundManage />} />
-          <Route path="/outbounds" element={<OutboundManage />} />
+          <Route path="/products" element={<ManageRoute component={ProductManage} />} />
+          <Route path="/inbounds" element={<ManageRoute component={InboundManage} />} />
+          <Route path="/outbounds" element={<ManageRoute component={OutboundManage} />} />
           <Route path="/orders" element={<OrderManage />} />
-          <Route path="/sellers" element={<SellerManage />} />
-          <Route path="/buyers" element={<BuyerManage />} />
+          <Route path="/sellers" element={<ManageRoute component={SellerManage} />} />
+          <Route path="/buyers" element={<ManageRoute component={BuyerManage} />} />
         </Route>
       </Routes>
     </BrowserRouter>

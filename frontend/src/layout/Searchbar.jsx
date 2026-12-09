@@ -1,4 +1,5 @@
-import React, { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { Link } from "react-router-dom";
 import { api } from "../api/axios";
 
 const sortDesc = (list) =>
@@ -75,7 +76,6 @@ const Searchbar = () => {
     setIsOpen(true);
     setQuery(e.target.value);
     fetchData(e.target.value);
-    console.log(items);
   };
 
   return (
@@ -100,10 +100,15 @@ const Searchbar = () => {
           )}
           {Boolean(products.length) &&
             products.map((product) => (
-              <div key={product.id} className="autocomplete-row">
+              <Link
+                key={product.id}
+                className="autocomplete-row"
+                to={`/products?id=${product.id}`}
+                onClick={() => setIsOpen(false)}
+              >
                 <div className="autocomplete-text">{product.name}</div>
                 <div className="autocomplete-qty">{product.qty}개</div>
-              </div>
+              </Link>
             ))}
           {Boolean(bounds.length) && (
             <div className="autocomplete-header">
@@ -113,26 +118,31 @@ const Searchbar = () => {
           )}
           {Boolean(bounds.length) &&
             bounds.map((bound) => (
-              <div key={bound.id} className="autocomplete-row">
+              <Link
+                key={`${bound.kind}-${bound.id}`}
+                className="autocomplete-row"
+                to={`/${bound.kind}s?id=${bound.id}`}
+                onClick={() => setIsOpen(false)}
+              >
                 {bound.kind === "inbound" ? (
                   <>
                     <div className="autocomplete-type type-inbound">입고</div>
                     <div className="autocomplete-text">
-                      {bound.seller.name}·{bound.product.name} {bound.qty}개
+                      {bound.seller?.name ?? "—"}·{bound.product.name} {bound.qty}개
                     </div>
                   </>
                 ) : (
                   <>
-                    <div className="autocomplete-type type-outbound">판매</div>
+                    <div className="autocomplete-type type-outbound">출고</div>
                     <div className="autocomplete-text">
-                      {bound.buyer.name}·{bound.product.name} {bound.qty}개
+                      {bound.buyer?.name ?? "—"}·{bound.product.name} {bound.qty}개
                     </div>
                   </>
                 )}
                 <div className="autocomplete-date">
-                  {bound.date.slice(0, 10)}
+                  {typeof bound.date === "string" ? bound.date.slice(0, 10) : "—"}
                 </div>
-              </div>
+              </Link>
             ))}
           {Boolean(customers.length) && (
             <div className="autocomplete-header">
@@ -142,14 +152,19 @@ const Searchbar = () => {
           )}
           {Boolean(customers.length) &&
             customers.map((customer) => (
-              <div key={customer.id} className="autocomplete-row">
+              <Link
+                key={`${customer.kind}-${customer.id}`}
+                className="autocomplete-row"
+                to={`/${customer.kind}s?id=${customer.id}`}
+                onClick={() => setIsOpen(false)}
+              >
                 {customer.kind === "buyer" ? (
                   <div className="autocomplete-type type-outbound">판매처</div>
                 ) : (
                   <div className="autocomplete-type type-inbound">매입처</div>
                 )}
                 <div className="autocomplete-text">{customer.name}</div>
-              </div>
+              </Link>
             ))}
         </div>
       )}
