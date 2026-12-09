@@ -11,7 +11,7 @@ import useRowEdit from "../hooks/useRowEdit";
 import { fetchManageList } from "../api/fetchManageList";
 
 const EMPTY_DATA = { products: [] };
-const CATEGORIES = ["스킨케어", "클렌징", "선케어", "메이크업", "기타"];
+const CATEGORIES = ["토너", "클렌져", "선케어", "미스트", "크림", "소모품", "건강기능식품", "마스크팩", "에센스"];
 
 const COLUMNS = [
   { key: "이미지", label: "이미지" },
@@ -42,6 +42,7 @@ const ProductManage = () => {
   const [category, setCategory] = useState(CATEGORIES[0]);
   const [imageFile, setImageFile] = useState(null);
   const [imagePreview, setImagePreview] = useState("");
+
 
   const resetCreateForm = () => {
     setProductCode("");
