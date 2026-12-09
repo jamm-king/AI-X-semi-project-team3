@@ -1,6 +1,9 @@
+from io import BytesIO
 from typing import BinaryIO
 
 from openpyxl import load_workbook
+
+from app.uploads.image_reader import excel_parts
 
 
 class ExcelReader:
@@ -12,9 +15,13 @@ class ExcelReader:
     )
 
     def read(self, file: BinaryIO) -> list[dict]:
-        book = load_workbook(file, read_only=True, data_only=True)
-        if self.SHEET not in book.sheetnames:
-            raise ValueError(f"'{self.SHEET}' 시트가 없습니다.")
+        raw = file.read()
+        names, workbook = excel_parts(raw)
+        if f'name="{self.SHEET}"' not in workbook:
+            if any(name.startswith("xl/media/") for name in names):
+                raise ValueError("사진 파일입니다. 이미지 파일 칸에 올려 주세요.")
+            raise ValueError(f"'{self.SHEET}' 시트가 없습니다. 데이터 파일인지 확인해 주세요.")
+        book = load_workbook(BytesIO(raw), read_only=True, data_only=True)
         rows = book[self.SHEET].iter_rows(
             min_row=self.HEADER_ROW, values_only=True
         )

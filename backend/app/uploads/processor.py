@@ -3,7 +3,7 @@ import hashlib
 from io import BytesIO
 from typing import BinaryIO
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.enums import LogTarget, LogType, OrderState, OutboundType, UploadKind
@@ -76,6 +76,8 @@ class FileProcessor:
         file_hash = self._new_file_hash(data)
         raw = ExcelReader().read(BytesIO(data))
         rows, errors = self.validate(raw)
+        if not rows:
+            return UploadResult(total_rows=len(raw), errors=errors)
         try:
             result = self.save(rows)
             result.total_rows = len(raw)
@@ -91,6 +93,8 @@ class FileProcessor:
         data = file.read()
         file_hash = self._new_file_hash(data)
         rows = ExcelImageReader().read(BytesIO(data))
+        if not rows:
+            raise ValueError("상품명 옆에 사진이 있는 행이 없습니다. 사진이 상품명과 같은 행에 있는지 확인해 주세요.")
         result = UploadResult(total_rows=len(rows))
         for row in rows:
             product = self._find_product(row.product_name)
@@ -108,6 +112,8 @@ class FileProcessor:
                     result.new_images += 1
                 except ImageError as e:
                     result.errors.append(RowError(row.row_no, str(e)))
+        if not result.new_images:
+            return result
         try:
             self._record(file_name, file_hash, UploadKind.PRODUCT_IMAGES)
             self.session.commit()
@@ -190,6 +196,7 @@ class FileProcessor:
 
     def save(self, rows: list[UploadRow]) -> UploadResult:
         result = UploadResult()
+        next_id = self._id_counter()
         products = self._products(rows, result)
         sellers = self._by_name(Seller, {self._seller_name(r) for r in rows if r.inbound_qty}, result)
         buyers = self._by_name(Buyer, {r.buyer_name for r in rows}, result)
@@ -201,6 +208,7 @@ class FileProcessor:
         for (code, day), r in inbounds.items():
             self.session.add(
                 Inbound(
+                    id=next_id(Inbound),
                     inbound_qty=r.inbound_qty,
                     inbound_date=at_midnight(day),
                     seller=sellers[self._seller_name(r)],
@@ -216,12 +224,14 @@ class FileProcessor:
                 orders.setdefault(key, {}).setdefault(r.product_code, []).append(r)
         for (buyer_name, day), lines in orders.items():
             order = Order(
+                id=next_id(Order),
                 order_date=at_midnight(day),
                 state=OrderState.RECEIVED,
                 buyer=buyers[buyer_name],
             )
             for code, same in lines.items():
                 item = OrderProduct(
+                    id=next_id(OrderProduct),
                     product=products[code],
                     order_qty=sum(r.order_qty for r in same),
                     state=OrderState.RECEIVED,
@@ -229,6 +239,7 @@ class FileProcessor:
                 sales_qty = sum(r.sales_qty for r in same)
                 if sales_qty:
                     item.outbound = Outbound(
+                        id=next_id(Outbound),
                         outbound_qty=sales_qty,
                         outbound_date=at_midnight(day),
                         type=OutboundType.SALE,
@@ -250,6 +261,18 @@ class FileProcessor:
             products[code].product_qty = stock
         self.session.flush()
         return result
+
+    def _id_counter(self):
+        last = {
+            model: self.session.scalar(select(func.max(model.id))) or 0
+            for model in (Inbound, Order, OrderProduct, Outbound)
+        }
+
+        def next_id(model) -> int:
+            last[model] += 1
+            return last[model]
+
+        return next_id
 
     @staticmethod
     def _seller_name(row: UploadRow) -> str:

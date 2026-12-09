@@ -18,6 +18,27 @@ NS = {
 }
 
 
+DATA_SHEET = "일별_원장데이터"
+
+
+def excel_parts(raw: bytes) -> tuple[list[str], str]:
+    try:
+        with zipfile.ZipFile(BytesIO(raw)) as box:
+            names = box.namelist()
+            workbook = box.read("xl/workbook.xml").decode("utf-8", "ignore")
+    except (zipfile.BadZipFile, KeyError):
+        raise ValueError("엑셀(.xlsx) 파일이 아닙니다.")
+    return names, workbook
+
+
+def check_image_file(raw: bytes) -> None:
+    names, workbook = excel_parts(raw)
+    if f'name="{DATA_SHEET}"' in workbook:
+        raise ValueError("데이터 파일입니다. 데이터 파일 칸에 올려 주세요.")
+    if not any(name.startswith("xl/media/") for name in names):
+        raise ValueError("사진이 없는 파일입니다. 상품 사진이 들어 있는 엑셀인지 확인해 주세요.")
+
+
 @dataclass
 class ImageRow:
     row_no: int
@@ -28,6 +49,7 @@ class ImageRow:
 class ExcelImageReader:
     def read(self, file: BinaryIO) -> list[ImageRow]:
         raw = file.read()
+        check_image_file(raw)
         book = load_workbook(BytesIO(raw))
         sheet = book.worksheets[0]
         header_row, name_col = self._find_header(sheet)
