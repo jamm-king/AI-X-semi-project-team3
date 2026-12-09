@@ -97,7 +97,7 @@ const OutboundManage = () => {
     };
 
     await execRequest(async () => {
-      await api.post("/outbound", { data: payload });
+      await api.post("/outbound", payload);
       setQty("");
     }, "출고 등록에 실패했습니다.");
   };
@@ -168,7 +168,7 @@ const OutboundManage = () => {
     };
 
     await execRequest(async () => {
-      await api.put("/outbound", { data: payload });
+      await api.put("/outbound", payload);
       resetEdit();
     }, "출고 수정에 실패했습니다.");
   };

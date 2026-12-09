@@ -1,17 +1,24 @@
+import { useRef } from "react";
 import DatePicker from "react-datepicker";
 import "react-datepicker/dist/react-datepicker.css";
+
+function PeriodInput(props) {
+  return <input {...props} readOnly />;
+}
 
 export default function DashboardFilter({
   filters,
   setFilters,
-  changeDateRange,
+  changeStartDate,
   resetFilters,
   products,
   sellers,
   buyers,
+  today,
 }) {
-  const { productId, sellerId, buyerId, dateRange } = filters;
-  const [startDate, endDate] = dateRange;
+  const { productId, sellerId, buyerId, startDate } = filters;
+  const picker = useRef(null);
+  const endDate = new Date(today + "T00:00:00");
 
   return (
     <>
@@ -72,25 +79,22 @@ export default function DashboardFilter({
         <div className="dashboard-duration">
           <span id="dashboard-period">기간</span>
           <DatePicker
+            ref={picker}
             selectsRange
             startDate={startDate}
             endDate={endDate}
-            maxDate={new Date()}
-            onChange={changeDateRange}
+            maxDate={endDate}
+            onChange={([date]) => changeStartDate(date)}
+            onSelect={() => picker.current?.setOpen(false)}
+            customInput={<PeriodInput />}
             dateFormat="yyyy-MM-dd"
-            placeholderText="기간별"
+            rangeSeparator=" ~ "
             ariaLabelledBy="dashboard-period"
             isClearable
             className="filter"
           />
         </div>
       </div>
-      {(sellerId || buyerId) && (
-        <p>
-          매입처는 입고량에, 판매처는 출고량에 적용됩니다. 재고와 예측은 상품
-          기준입니다.
-        </p>
-      )}
     </>
   );
 }

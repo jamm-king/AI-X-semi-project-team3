@@ -30,7 +30,7 @@ const Signup = () => {
   };
 
   return (
-    <main>
+    <main className="auth-page">
       <section className="banner">
         <div className="banner-top">
           <p>

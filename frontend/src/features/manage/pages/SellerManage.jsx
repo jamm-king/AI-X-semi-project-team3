@@ -63,7 +63,7 @@ const SellerManage = () => {
     }
 
     await execRequest(async () => {
-      await api.post("/seller", { data: payload });
+      await api.post("/seller", payload);
       setName("");
       setManager("");
       setPhone("");
@@ -91,7 +91,7 @@ const SellerManage = () => {
     }
 
     await execRequest(async () => {
-      await api.put("/seller", { data: { id: row.id, ...payload } });
+      await api.put("/seller", { id: row.id, ...payload });
       resetEdit();
     }, "수정에 실패했습니다.");
   };

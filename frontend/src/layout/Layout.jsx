@@ -14,7 +14,9 @@ const Layout = () => {
   return (
     <div className="layout">
       {/* 좌측 사이드바 */}
-      <Sidebar />
+      <div className="layout-sidebar">
+        <Sidebar />
+      </div>
 
       {/* 우측 본문(상단바 + 페이지 내용) */}
       <div className="layout-body">
