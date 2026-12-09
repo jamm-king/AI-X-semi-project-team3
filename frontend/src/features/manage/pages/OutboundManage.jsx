@@ -10,6 +10,9 @@ import useManage from "../hooks/useManage";
 import useRowEdit from "../hooks/useRowEdit";
 import { fetchManageList, fetchManageRows } from "../api/fetchManageList";
 
+const SALE = "판매";
+const OTHER = "판매 외 출고";
+
 const EMPTY_DATA = { outbounds: [], products: [], buyers: [] };
 const today = () => new Date().toISOString().slice(0, 10);
 const toDateInput = (v) => (v ? String(v).slice(0, 10) : today());
@@ -25,7 +28,7 @@ const COLUMNS = [
   { key: "출고일", label: "출고일" },
   { key: "구분", label: "구분" },
   { key: "상품명", label: "상품명" },
-  { key: "고객", label: "고객" },
+  { key: "판매처", label: "판매처" },
   { key: "수량", label: "수량", className: "text-right" },
   { key: "관리", label: "관리", className: "text-center" },
 ];
@@ -47,11 +50,12 @@ const OutboundManage = ({ selectedId = null }) => {
   const { items, page, setPage, pageSize, errorMsg, setErrorMsg, execRequest, loading } =
     useManage({ fetchData: fetchRows, emptyData: EMPTY_DATA });
   const { outbounds, products, buyers } = items;
+  console.log(outbounds);
   const { draft, startEdit, updateDraft, resetEdit, isEditing, setDraft } =
     useRowEdit();
   // 상단 신규 등록 폼 상태
   const [date, setDate] = useState(today());
-  const [type, setType] = useState("SALE"); // SALE: 판매, OTHER: 판매 외 출고
+  const [type, setType] = useState(SALE);
   const [selectedProduct, setProductId] = useState(null);
   const productId = selectedProduct ?? String(products[0]?.id ?? "");
   const [selectedBuyer, setBuyerId] = useState(null);
@@ -64,7 +68,7 @@ const OutboundManage = ({ selectedId = null }) => {
   // 구분 변경 시 판매 외 출고(OTHER)일 때 고객 선택 비활성화 및 초기화
   const handleTypeChange = (nextType) => {
     setType(nextType);
-    if (nextType === "OTHER") {
+    if (nextType === OTHER) {
       setBuyerId("");
     } else if (!buyerId && buyers[0]) {
       setBuyerId(String(buyers[0].id));
@@ -86,15 +90,15 @@ const OutboundManage = ({ selectedId = null }) => {
     ) {
       return setErrorMsg("출고일, 구분, 상품, 수량을 올바르게 입력하세요.");
     }
-    if (type === "SALE" && !buyerId) {
+    if (type === SALE && !buyerId) {
       return setErrorMsg("판매 출고 시 고객을 선택하세요.");
     }
 
     const prodId = Number(productId);
-    const resolvedBuyerId = type === "SALE" ? Number(buyerId) : null;
+    const resolvedBuyerId = type === SALE ? Number(buyerId) : null;
     const payload = {
       outbound_date: `${date}T00:00:00`,
-      type,
+      type: type === SALE ? "SALE" : "OTHER",
       product_id: prodId,
       buyer_id: resolvedBuyerId,
       outbound_qty: numQty,
@@ -109,7 +113,7 @@ const OutboundManage = ({ selectedId = null }) => {
   // 행 '수정' 클릭 시 해당 행을 편집 모드로 전환
   const handleEdit = (row) => {
     setErrorMsg("");
-    const rowType = row.type || "SALE";
+    const rowType = row.type ?? SALE;
     startEdit(row.id, {
       date: toDateInput(row.date || row.outbound_date),
       type: rowType,
@@ -117,7 +121,7 @@ const OutboundManage = ({ selectedId = null }) => {
         row.productId ?? row.product_id ?? row.product?.id ?? "",
       ),
       buyerId:
-        rowType === "SALE"
+        rowType === SALE
           ? String(
               row.buyerId ??
                 row.buyer_id ??
@@ -136,7 +140,7 @@ const OutboundManage = ({ selectedId = null }) => {
       ...prev,
       type: nextType,
       buyerId:
-        nextType === "SALE" ? prev.buyerId || String(buyers[0]?.id ?? "") : "",
+        nextType === SALE ? prev.buyerId || String(buyers[0]?.id ?? "") : "",
     }));
   };
 
@@ -156,16 +160,16 @@ const OutboundManage = ({ selectedId = null }) => {
     ) {
       return setErrorMsg("수정할 값을 확인하세요.");
     }
-    if (draft.type === "SALE" && !draft.buyerId) {
+    if (draft.type === SALE && !draft.buyerId) {
       return setErrorMsg("판매 출고 시 고객을 선택하세요.");
     }
 
     const resolvedBuyerId =
-      draft.type === "SALE" ? Number(draft.buyerId) : null;
+      draft.type === SALE ? Number(draft.buyerId) : null;
     const payload = {
       id: row.id,
       outbound_date: `${draft.date}T00:00:00`,
-      type: draft.type,
+      type: draft.type === SALE ? "SALE" : "OTHER",
       product_id: prodId,
       buyer_id: resolvedBuyerId,
       outbound_qty: numQty,
@@ -188,7 +192,7 @@ const OutboundManage = ({ selectedId = null }) => {
   };
 
   const renderTypeBadge = (rowType) =>
-    rowType === "OTHER" ? (
+    rowType === OTHER ? (
       <span className="manage-badge manage-badge--warn">판매 외 출고</span>
     ) : (
       <span className="manage-badge manage-badge--ok">판매</span>
@@ -218,8 +222,8 @@ const OutboundManage = ({ selectedId = null }) => {
             value={type}
             onChange={(e) => handleTypeChange(e.target.value)}
           >
-            <option value="SALE">판매</option>
-            <option value="OTHER">판매 외 출고</option>
+            <option value={SALE}>판매</option>
+            <option value={OTHER}>판매 외 출고</option>
           </select>
         </FormField>
 
@@ -247,10 +251,10 @@ const OutboundManage = ({ selectedId = null }) => {
             id="outbound-buyer"
             className="manage-select"
             value={buyerId}
-            disabled={type !== "SALE"}
+            disabled={type !== SALE}
             onChange={(e) => setBuyerId(e.target.value)}
           >
-            {type !== "SALE" ? (
+            {type !== SALE ? (
               <option value="">해당 없음</option>
             ) : (
               buyers.map((b) => (
@@ -291,7 +295,7 @@ const OutboundManage = ({ selectedId = null }) => {
       >
         {outbounds.map((row) => {
           const editing = isEditing(row.id);
-          const activeType = editing ? draft.type : row.type || "SALE";
+          const activeType = editing ? draft.type : row.type ?? SALE;
           const prodInfo =
             findProduct(
               editing
@@ -299,7 +303,7 @@ const OutboundManage = ({ selectedId = null }) => {
                 : (row.productId ?? row.product_id ?? row.product?.id),
             ) || row.product;
           const buyerInfo =
-            activeType === "SALE"
+            activeType === SALE
               ? findBuyer(
                   editing
                     ? draft.buyerId
@@ -330,8 +334,8 @@ const OutboundManage = ({ selectedId = null }) => {
                     value={draft.type}
                     onChange={(e) => handleDraftTypeChange(e.target.value)}
                   >
-                    <option value="SALE">판매</option>
-                    <option value="OTHER">판매 외 출고</option>
+                    <option value={SALE}>판매</option>
+                    <option value={OTHER}>판매 외 출고</option>
                   </select>
                 ) : (
                   renderTypeBadge(activeType)
@@ -361,10 +365,10 @@ const OutboundManage = ({ selectedId = null }) => {
                   <select
                     className="manage-cell-select"
                     value={draft.buyerId}
-                    disabled={draft.type !== "SALE"}
+                    disabled={draft.type !== SALE}
                     onChange={(e) => updateDraft("buyerId", e.target.value)}
                   >
-                    {draft.type !== "SALE" ? (
+                    {draft.type !== SALE ? (
                       <option value="">—</option>
                     ) : (
                       buyers.map((b) => (
