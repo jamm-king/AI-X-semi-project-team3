@@ -12,6 +12,9 @@ from app.routers.deps import (
 )
 from app.routers.inbound import InboundResponse
 from app.routers.outbound import OutboundResponse
+from app.routers.order import OrderResponse
+from app.routers.buyer import BuyerResponse
+from app.routers.seller import SellerResponse
 from app.routers.product import ImageServiceDep, ProductResponse, to_product_response
 from app.routers.seller import SellerResponse
 from app.schemas import ApiResponse, BaseResponse
@@ -58,6 +61,9 @@ class SearchResponse(BaseResponse):
     products: list[ProductResponse] # 검색어와 일치하는 상품목록
     inbounds: list[InboundResponse] # 검색어와 일치하는 입고 내역 목록
     outbounds: list[OutboundResponse] # 검색어와 일치하는 출고 내역 목록
+    buyers: list[BuyerResponse]
+    sellers: list[SellerResponse]
+
     
 @router.get("/dashboard", response_model=ApiResponse[DashboardResponse])
 def get_dashboard(
@@ -160,6 +166,8 @@ def search_all(
     image_service: ImageServiceDep,
     inbound_repo: InboundRepoDep,
     outbound_repo: OutboundRepoDep,
+    buyer_repo: BuyerRepoDep,
+    seller_repo: SellerRepoDep,
     keyword: str = Query(..., min_length=1, description="상품명/코드/입출고 통합 검색어"), # 최소 1글자 이상 입력
 ):
     # 입력된 키워드를 기준으로 상품, 입고 내역, 출고 내역을 동시에 검색하여 반환합니다.
@@ -178,13 +186,17 @@ def search_all(
     # 상품 검색
     products = [
         to_product_response(p, image_service)  # 이미지 URL등 포함된 응답객체로 변환된 상품 리스트를 만듬
-        for p in image_service.products.search(kw)  # 검색어와 일치하는 상품을 찾아 와서 
+        for p in image_service.products.page_search(kw).items  # 검색어와 일치하는 상품을 찾아 와서 
     ]
     # 입고 내역 검색
-    inbounds = inbound_repo.search(kw) # 검색어 관련된 입고 목록 가져옴
+    inbounds = inbound_repo.page_search(kw, size=5).items # 검색어 관련된 입고 목록 가져옴
 
     # 출고 내역 검색
-    outbounds = outbound_repo.search(kw) # 검색어 관련 출고 목록 가져옴
+    outbounds = outbound_repo.page_search(kw, size=5).items # 검색어 관련 출고 목록 가져옴
+    
+    buyers = buyer_repo.page_search(kw, size=5).items
+    
+    sellers = seller_repo.page_search(kw, size=5).items
     
     return ApiResponse(
         code=200,
@@ -192,5 +204,7 @@ def search_all(
             products=products,
             inbounds=inbounds,
             outbounds=outbounds,
+            buyers=buyers,
+            sellers=sellers
         ),
     )

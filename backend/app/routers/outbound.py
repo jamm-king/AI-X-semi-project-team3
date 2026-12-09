@@ -1,7 +1,7 @@
 from datetime import date as Date, datetime
 
 from fastapi import APIRouter, HTTPException, Query, status
-from pydantic import BaseModel, Field
+from pydantic import AliasChoices, AliasPath, BaseModel, Field
 
 from app.routers.deps import OutboundRepoDep
 from app.routers.product import ProductResponse
@@ -30,7 +30,10 @@ class OutboundResponse(BaseResponse):
     date: datetime = Field(validation_alias="outbound_date")
     type: str 
     product: ProductResponse
-    buyer: BuyerResponse | None = None
+    buyer: BuyerResponse | None = Field(
+        default=None,
+        validation_alias=AliasChoices("buyer", AliasPath("item", "order", "buyer")),
+    )
     qty: int = Field(validation_alias="outbound_qty")
 
 
@@ -74,6 +77,7 @@ def get_outbounds(
     page_data = repo.page_search(
         keyword=kw, start_date=startDate, end_date=endDate, page=page, size=size
     )
+        
     return ApiResponse(code=200, data=page_data)
     
 # 출고(단건) 조회 (GET /outbound/{outboundId})
