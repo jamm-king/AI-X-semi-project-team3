@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useCallback, useState } from "react";
 import { api } from "../../../api/axios"; // axios 인스턴스 (요청 인터셉터가 Access Token 자동 첨부)
 import "../Manage.css"; // 공통 관리 페이지 스타일
 import ManageLayout from "../components/ManageLayout";
@@ -8,14 +8,14 @@ import ManageTable from "../components/ManageTable";
 import RowActions from "../components/RowActions";
 import useManage from "../hooks/useManage";
 import useRowEdit from "../hooks/useRowEdit";
-import { fetchManageList } from "../api/fetchManageList";
+import { fetchManageRows } from "../api/fetchManageList";
 
 const EMPTY_SELLER_DATA = {
   sellers: [],
 };
 
-async function fetchSellerData(page, pageSize) {
-  const sellers = await fetchManageList("/seller", page + 1, pageSize);
+async function fetchSellerData(page, pageSize, selectedId) {
+  const sellers = await fetchManageRows("/seller", page + 1, pageSize, selectedId);
 
   return { sellers };
 }
@@ -38,10 +38,14 @@ function buildSellerPayload({ name, manager, email, phone }) {
   return payload;
 }
 
-const SellerManage = () => {
-  const { items, page, setPage, pageSize, errorMsg, setErrorMsg, execRequest } =
+const SellerManage = ({ selectedId = null }) => {
+  const fetchRows = useCallback(
+    (page, pageSize) => fetchSellerData(page, pageSize, selectedId),
+    [selectedId],
+  );
+  const { items, page, setPage, pageSize, errorMsg, setErrorMsg, execRequest, loading } =
     useManage({
-      fetchData: fetchSellerData,
+      fetchData: fetchRows,
       emptyData: EMPTY_SELLER_DATA,
     });
   const { sellers } = items;
@@ -157,6 +161,8 @@ const SellerManage = () => {
         </FormField>
       </ManageForm>
       <ManageTable
+        singleResult={selectedId !== null}
+        loading={loading}
         title="매입처 목록"
         count={sellers.length}
         columns={COLUMNS}

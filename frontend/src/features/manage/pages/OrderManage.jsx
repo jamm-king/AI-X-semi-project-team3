@@ -53,7 +53,7 @@ async function fetchData(page, pageSize) {
         id: detail === order ? undefined : detail.id,
         productId: detail.productId ?? detail.product_id ?? detail.product?.id,
         product: detail.product,
-        qty: detail.qty ?? detail.order_qty,
+        qty: detail.qty ?? detail.order_qty ?? detail.orderQty,
       })),
     };
   });
@@ -62,7 +62,7 @@ async function fetchData(page, pageSize) {
 
 const OrderManage = () => {
   const { items, page, setPage, pageSize, errorMsg, setErrorMsg, execRequest } =
-    useManage({ fetchData, emptyData: EMPTY_DATA });
+    useManage({ fetchData, emptyData: EMPTY_DATA, pageSize: 5 });
   const { orders, products, buyers } = items;
   const { draft, startEdit, updateDraft, resetEdit, isEditing } = useRowEdit();
   const [date, setDate] = useState(today());

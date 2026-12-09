@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useCallback, useState } from "react";
 import { api } from "../../../api/axios"; // axios 인스턴스 (요청 인터셉터가 Access Token 자동 첨부)
 import "../Manage.css"; // 공통 관리 페이지 스타일
 import ManageLayout from "../components/ManageLayout";
@@ -8,7 +8,7 @@ import ManageTable from "../components/ManageTable";
 import RowActions from "../components/RowActions";
 import useManage from "../hooks/useManage";
 import useRowEdit from "../hooks/useRowEdit";
-import { fetchManageList } from "../api/fetchManageList";
+import { fetchManageList, fetchManageRows } from "../api/fetchManageList";
 
 const EMPTY_INBOUND_DATA = {
   inbounds: [],
@@ -16,9 +16,9 @@ const EMPTY_INBOUND_DATA = {
   sellers: [],
 };
 
-async function fetchInboundData(page, pageSize) {
+async function fetchInboundData(page, pageSize, selectedId) {
   const [inbounds, products, sellers] = await Promise.all([
-    fetchManageList("/inbound", page + 1, pageSize),
+    fetchManageRows("/inbound", page + 1, pageSize, selectedId),
     fetchManageList("/product", 1, 100),
     fetchManageList("/seller", 1, 100),
   ]);
@@ -55,10 +55,14 @@ function buildInboundPayload({ date, productId, sellerId, qty }) {
   return date && validNumbers ? payload : null;
 }
 
-const InboundManage = () => {
-  const { items, page, setPage, pageSize, errorMsg, setErrorMsg, execRequest } =
+const InboundManage = ({ selectedId = null }) => {
+  const fetchRows = useCallback(
+    (page, pageSize) => fetchInboundData(page, pageSize, selectedId),
+    [selectedId],
+  );
+  const { items, page, setPage, pageSize, errorMsg, setErrorMsg, execRequest, loading } =
     useManage({
-      fetchData: fetchInboundData,
+      fetchData: fetchRows,
       emptyData: EMPTY_INBOUND_DATA,
     });
   const { inbounds, products, sellers } = items;
@@ -193,6 +197,8 @@ const InboundManage = () => {
         </FormField>
       </ManageForm>
       <ManageTable
+        singleResult={selectedId !== null}
+        loading={loading}
         title="입고 내역"
         count={inbounds.length}
         columns={COLUMNS}
