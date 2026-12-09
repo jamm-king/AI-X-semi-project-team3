@@ -85,7 +85,7 @@ const ProductManage = () => {
             fd.append("image", imageFile);
             return fd;
           })()
-        : { data: payload };
+        : payload;
       await api.post("/product", body);
       resetCreateForm();
     }, "상품 등록에 실패했습니다.");
@@ -138,7 +138,7 @@ const ProductManage = () => {
             fd.append("image", draft.file);
             return fd;
           })()
-        : { data: payload };
+        : payload;
       await api.put("/product", body);
       finishEdit();
     }, "상품 수정에 실패했습니다.");

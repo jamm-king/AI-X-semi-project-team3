@@ -86,7 +86,7 @@ const InboundManage = () => {
     }
 
     await execRequest(async () => {
-      await api.post("/inbound", { data: payload });
+      await api.post("/inbound", payload);
       setQty("");
     }, "등록에 실패했습니다.");
   };
@@ -111,7 +111,7 @@ const InboundManage = () => {
     }
 
     await execRequest(async () => {
-      await api.put("/inbound", { data: { id: row.id, ...payload } });
+      await api.put("/inbound", { id: row.id, ...payload });
       resetEdit();
     }, "수정에 실패했습니다.");
   };

@@ -1,14 +1,21 @@
-from datetime import date as Date, datetime
-from fastapi import APIRouter, Query
-from pydantic import Field
-
+from datetime import date as Date, datetime, timedelta
+from fastapi import APIRouter, HTTPException, Query
+from app.ml.features import get_week_start
 from app.routers.buyer import BuyerResponse
-from app.routers.deps import BuyerRepoDep, DemandRepoDep, InboundRepoDep, OutboundRepoDep, SellerRepoDep
+from app.routers.deps import (
+    BuyerRepoDep,
+    DemandServiceDep,
+    InboundRepoDep,
+    OrderRepoDep,
+    OutboundRepoDep,
+    SellerRepoDep,
+)
 from app.routers.inbound import InboundResponse
 from app.routers.outbound import OutboundResponse
 from app.routers.product import ImageServiceDep, ProductResponse, to_product_response
 from app.routers.seller import SellerResponse
 from app.schemas import ApiResponse, BaseResponse
+from app.services.demand import business_today
 
 router = APIRouter(tags=["Dashboard"])
 
@@ -16,11 +23,30 @@ router = APIRouter(tags=["Dashboard"])
 class DemandResponse(BaseResponse): 
     product: ProductResponse    # 연관된 상품 정보 1개
     date: datetime              # 수요예측 기준 일시
-    demandQty: int = Field(validation_alias="demand_qty") # 예측 수량
+    demandQty: int
+    receivedOrderQty: int
     
+class StockMovement(BaseResponse):
+    date: Date
+    inbound: int = 0
+    outbound: int = 0
+
+
+class UnavailableForecast(BaseResponse):
+    productId: int
+    weekStart: Date
+    reason: str
+
+
 # 대시보드 메인 조회
 class DashboardResponse(BaseResponse): 
+    actualEndDate: Date
+    forecastWeekStart: Date
+    forecastWeekEnd: Date
     products: list[ProductResponse] # 필터링된 상품목록 
+    productOptions: list[ProductResponse]
+    stockMovements: list[StockMovement]
+    unavailableForecasts: list[UnavailableForecast]
     buyers: list[BuyerResponse]
     sellers: list[SellerResponse]
     inbounds: list[InboundResponse] # 필터링된 입고내역
@@ -33,93 +59,99 @@ class SearchResponse(BaseResponse):
     inbounds: list[InboundResponse] # 검색어와 일치하는 입고 내역 목록
     outbounds: list[OutboundResponse] # 검색어와 일치하는 출고 내역 목록
     
-# 대시보드 조회 (GET /dashboard)
 @router.get("/dashboard", response_model=ApiResponse[DashboardResponse])
 def get_dashboard(
-    image_service: ImageServiceDep, # create, replace, image_url
+    image_service: ImageServiceDep,
     buyer_repo: BuyerRepoDep,
     seller_repo: SellerRepoDep,
     inbound_repo: InboundRepoDep,
     outbound_repo: OutboundRepoDep,
-    demand_repo: DemandRepoDep,
-    productId: int | None = Query(default=None, description="상품별 필터 ID"),
-    buyerId: int | None = Query(default=None, description="매출처(판매처) ID"),
-    sellerId: int | None = Query(default=None, description="매입처(공급처) 필터 ID"), 
-    startDate: Date | None = Query(default=None, description="조회 시작일 (YYYY-MM-DD)"),
-    endDate: Date | None = Query(default=None, description="조회 종료일 (YYYY-MM-DD)"),
+    order_repo: OrderRepoDep,
+    demand_service: DemandServiceDep,
+    productId: int | None = Query(default=None, gt=0),
+    buyerId: int | None = Query(default=None, gt=0),
+    sellerId: int | None = Query(default=None, gt=0),
+    startDate: Date | None = None,
 ):
-    # 드롭다운용 전체 판매처 / 매입처 목록 조회
-    buyers = buyer_repo.list()
-    sellers = seller_repo.list()
-    
-    # 상품 목록 조회 
-    raw_products = image_service.products.list() # 상품리스트 다 가져옴(스토리지 경로 포함 : ex: images/apple.jpg)
-    if productId is not None: 
-        raw_products = [p for p in raw_products if p.id == productId] # 특정 상품 ID가 지정된 경우 해당 상품만 넘김
-    products = [to_product_response(p, image_service) for p in raw_products] # 내가 만든 완성된 url로 반환 호출: ex: http://~~
+    today = business_today()
+    default_start = today - timedelta(days=29)
+    start = startDate or default_start
+    if start > today:
+        raise HTTPException(status_code=422, detail="시작일은 오늘 이후일 수 없습니다.")
 
-    # 2. 입고 내역 조회 및 필터링 
-    inbounds = inbound_repo.list() # 입고내역 리스트 전체
-    if productId is not None:
-        inbounds = [i for i in inbounds if i.product_id == productId] # 해당상품 입고내역 다 가져옴 
+    raw_products = image_service.products.list()
+    products = {p.id: to_product_response(p, image_service) for p in raw_products}
+    candidates = set(products) if productId is None else {productId}.intersection(products)
     if sellerId is not None:
-        inbounds = [i for i in inbounds if i.seller_id == sellerId]
-    elif buyerId is not None:
-        inbounds = []
-    if startDate:
-        inbounds = [i for i in inbounds if i.inbound_date.date() >= startDate] # 시작날짜보다 같거나 큰 날짜
-    if endDate:
-        inbounds = [i for i in inbounds if i.inbound_date.date() <= endDate] # 종료날짜보다 같거나 작은 날짜
+        candidates.intersection_update({
+            row.product_id
+            for row in inbound_repo.list_for_dashboard(candidates, start, today)
+            if row.seller_id == sellerId
+        })
+    if buyerId is not None:
+        candidates.intersection_update({
+            row.product_id
+            for row in outbound_repo.list_for_dashboard(candidates, start, today)
+            if row.item is not None and row.item.order.buyer_id == buyerId
+        })
 
-    # 출고 내역 조회 및 필터링
-    outbounds = outbound_repo.list() # 출고내역 리스트 전체
-    if productId is not None:
-        outbounds = [o for o in outbounds if o.product_id == productId] # 해당 상품 출고내역 모두 가져옴
-    # 출고o, 주문상세항목 item, 주문서 order, 판매처(구매자) buyer_id
-    if buyerId is not None: # 판매처 조회(구매자)
-        outbounds = [ 
-            o for o in outbounds # 모든 출고건 하나씩 가져옴
-            if getattr(o, "item", None) # 그 출고건에 연결된 상품 정보가 존재하고
-            and getattr(o.item, "order", None) # 그 상품에 연결된 주문 정보가 존재하고
-            and o.item.order.buyer_id == buyerId # 그 주문 판매처(구매자)가 조회한 구매자와 일치하는 걸 가져옴
-        ]
-    elif sellerId is not None:
-        outbounds = []
-    if startDate: # 시작 종료일 필터링
-        outbounds = [o for o in outbounds if o.outbound_date.date() >= startDate]
-    if endDate:
-        outbounds = [o for o in outbounds if o.outbound_date.date() <= endDate]
-
-    # 수요 예측 내역 조회 및 필터링 (DemandRepository)
-    demands = (
-        demand_repo.list_by_product(productId) # 해당 상품 ID와 일치하는 수요 예측 가져옴
-        if productId is not None 
-        else demand_repo.list() # 없으면 모든 상품 수요 예측 데이터 전부 가져옴
+    selected = (
+        order_repo.top_product_ids(candidates, today - timedelta(days=27), today)
+        if productId is None else sorted(candidates)
     )
-    # 시작일 이후 데이터만 골라 필터(startDate:Data타입, d.date:datetime or Data타입)
-    if startDate: # 시작일 파라매터 입력햇을때만
-        demands = [
-            d for d in demands
-            #isinstance(d.date, datetime)확인 : 맞으면 순수 data만 
-            if (d.date.date() if isinstance(d.date, datetime) else d.date) >= startDate 
-        ]
-    if endDate: # 종료일 파라매터 입력햇을때만
-        demands = [
-            d for d in demands
-            if (d.date.date() if isinstance(d.date, datetime) else d.date) <= endDate
-        ]
+    selected_ids = set(selected)
+    inbounds, outbounds = [], []
+    movements: dict[Date, StockMovement] = {}
+    if selected_ids and start <= today:
+        for row in inbound_repo.list_for_dashboard(selected_ids, start, today):
+            day = row.inbound_date.date()
+            movements.setdefault(day, StockMovement(date=day)).inbound += row.inbound_qty
+            if sellerId is None or row.seller_id == sellerId:
+                inbounds.append(row)
+        for row in outbound_repo.list_for_dashboard(selected_ids, start, today):
+            day = row.outbound_date.date()
+            movements.setdefault(day, StockMovement(date=day)).outbound += row.outbound_qty
+            if (
+                buyerId is None or (row.item is not None and row.item.order.buyer_id == buyerId)
+            ):
+                outbounds.append(OutboundResponse(
+                    id=row.id,
+                    outbound_date=row.outbound_date,
+                    type=row.type,
+                    product=products[row.product_id],
+                    buyer=row.item.order.buyer if row.item is not None else None,
+                    outbound_qty=row.outbound_qty,
+                ))
 
-    return ApiResponse(
-        code=200,
-        data=DashboardResponse(
-            products=products, # 상품목록
-            buyers=buyers,
-            sellers=sellers,
-            inbounds=inbounds, # 입고내역 목록
-            outbounds=outbounds, # 츨고내역 목록
-            demands=demands,     # 수요예측 목록
-        ),
-    )
+    week_start = get_week_start(today)
+    demands, unavailable = demand_service.get_or_predict_for_week(selected_ids, week_start)
+    forecast_ids = {row.product_id for row in demands}
+    received = order_repo.totals_by_product(forecast_ids, week_start, today) if forecast_ids else {}
+    return ApiResponse(data=DashboardResponse(
+        actualEndDate=today,
+        forecastWeekStart=week_start,
+        forecastWeekEnd=week_start + timedelta(days=6),
+        products=[products[item] for item in selected],
+        productOptions=list(products.values()),
+        buyers=buyer_repo.list(),
+        sellers=seller_repo.list(),
+        inbounds=inbounds,
+        outbounds=outbounds,
+        stockMovements=list(movements.values()),
+        demands=[
+            DemandResponse(
+                product=products[row.product_id],
+                date=row.date,
+                demandQty=row.demand_qty,
+                receivedOrderQty=received.get(row.product_id, 0),
+            )
+            for row in demands
+        ],
+        unavailableForecasts=[
+            UnavailableForecast(productId=item, weekStart=week, reason=reason)
+            for item, week, reason in unavailable
+        ],
+    ))
 
 
 # 상단 통합 검색 (GET /search?keyword=검색어)

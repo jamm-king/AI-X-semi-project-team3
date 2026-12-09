@@ -1,4 +1,4 @@
-export default function PredictionChart({ items, inventory = false }) {
+export default function PredictionChart({ items, inventory = false, weekLabel, emptyMessage }) {
   const series = inventory
     ? [
         { key: "currentQty", label: "현재 재고", color: "gray" },
@@ -6,17 +6,17 @@ export default function PredictionChart({ items, inventory = false }) {
       ]
     : [{ key: "demandQty", label: "예측 수요", color: "green" }];
   const max = items.reduce(
-    (highest, item) => Math.max(highest, ...series.map((field) => item[field])),
+    (highest, item) => Math.max(highest, ...series.map(({ key }) => item[key])),
     1,
   );
   const step = Math.ceil(max / 4);
   return (
     <div className="dashboard-predict-card">
-      <h3>{inventory ? "적정 재고 예측 · 추천 발주량" : "수요 예측"}</h3>
+      <h3>{inventory ? "적정 재고 예측 · 추천 발주량" : "이번 주 수요 예측"}</h3>
       <p>
         {inventory
-          ? "향후 4주 수요에 안전 재고 20% 적용"
-          : "내일부터 4주간 상품별 예측 수요량"}
+          ? "이번 주 남은 예상 수요에 안전 재고 20% 적용"
+          : weekLabel}
       </p>
       {inventory && (
         <div className="chart-legend">
@@ -29,7 +29,7 @@ export default function PredictionChart({ items, inventory = false }) {
         </div>
       )}
       {items.length === 0 ? (
-        <p className="chart-empty">예측 데이터가 없습니다.</p>
+        <p className="chart-empty">{emptyMessage}</p>
       ) : (
         <div className="predict-chart">
           <div className="chart-axis" aria-hidden="true">
@@ -56,7 +56,12 @@ export default function PredictionChart({ items, inventory = false }) {
                       <span>{item[field.key].toLocaleString()}</span>
                     </div>
                   ))}
-                  <div className="chart-label" title={item.product.name}>
+                  <div
+                    className="chart-label"
+                    title={inventory
+                      ? item.product.name + " · 남은 예상 수요 " + item.remainingDemandQty.toLocaleString() + "개"
+                      : item.product.name}
+                  >
                     <span>{item.product.name}</span>
                     {inventory && (
                       <span>

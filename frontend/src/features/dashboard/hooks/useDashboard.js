@@ -1,15 +1,12 @@
 import { useEffect, useState } from "react";
 import fetchDashboard from "../api/fetchDashboard";
-import { getPartners, getSummary } from "../utils/aggregateDashboard";
+import { getSummary } from "../utils/aggregateDashboard";
 import { dayKey } from "../utils/inventory";
 
-const EMPTY_DATA = { products: [], inbounds: [], outbounds: [], demands: [] };
-
-function getDefaultDates() {
-  const today = new Date();
-  const start = new Date(today);
+function getDefaultStartDate() {
+  const start = new Date(dayKey(new Date()) + "T00:00:00");
   start.setDate(start.getDate() - 29);
-  return [start, today];
+  return start;
 }
 
 function getDefaultFilters() {
@@ -17,41 +14,41 @@ function getDefaultFilters() {
     productId: "",
     sellerId: "",
     buyerId: "",
-    dateRange: getDefaultDates(),
+    startDate: getDefaultStartDate(),
   };
 }
 
 export default function useDashboard() {
   const [filters, setFilters] = useState(getDefaultFilters);
-  const [startDate, endDate] = filters.dateRange;
+  const { productId, buyerId, sellerId, startDate } = filters;
   const [result, setResult] = useState(null);
   const [retryCount, setRetry] = useState(0);
   const today = dayKey(new Date());
-  const start = startDate && endDate ? dayKey(startDate) : null;
-  const end = endDate && dayKey(endDate);
-  const requestKey = [start, today, retryCount].join("/");
+  const start = startDate.toLocaleDateString("sv-SE");
+  const requestKey = [start, today, productId, buyerId, sellerId, retryCount].join("/");
   const loading = result?.key !== requestKey;
-  const data = result?.data ?? EMPTY_DATA;
-  const sellers = getPartners(data.inbounds, "seller");
-  const buyers = getPartners(data.outbounds, "buyer");
+  const data = result?.data;
 
   useEffect(() => {
-    if (!start) return;
     const controller = new AbortController();
-    fetchDashboard(start, today, controller.signal)
+    fetchDashboard({
+      startDate: start,
+      productId: productId || undefined,
+      buyerId: buyerId || undefined,
+      sellerId: sellerId || undefined,
+    }, controller.signal)
       .then((data) => {
         if (!controller.signal.aborted) setResult({ key: requestKey, data });
       })
       .catch(() => {
         if (!controller.signal.aborted)
-          setResult({ key: requestKey, error: true });
+          setResult((previous) => ({ key: requestKey, data: previous?.data, error: true }));
       });
     return () => controller.abort();
-  }, [start, today, requestKey]);
+  }, [start, productId, buyerId, sellerId, requestKey]);
 
-  function changeDateRange(dates) {
-    const dateRange = dates[0] ? dates : getDefaultDates();
-    setFilters((prev) => ({ ...prev, dateRange, sellerId: "", buyerId: "" }));
+  function changeStartDate(date) {
+    setFilters((prev) => ({ ...prev, startDate: date ?? getDefaultStartDate() }));
   }
 
   function resetFilters() {
@@ -64,12 +61,12 @@ export default function useDashboard() {
 
   let summary;
   let errorMsg = "";
-  if (start && !loading) {
+  if (!loading) {
     if (result.error) {
       errorMsg = "대시보드 데이터를 불러오지 못했습니다.";
     } else {
       try {
-        summary = getSummary(data, filters, start, end, today);
+        summary = getSummary(data, start);
       } catch {
         errorMsg = "입출고 및 예측 데이터의 날짜와 수량을 확인하세요.";
       }
@@ -79,16 +76,15 @@ export default function useDashboard() {
   return {
     filters,
     setFilters,
-    changeDateRange,
+    changeStartDate,
     resetFilters,
-    products: data.products,
-    sellers,
-    buyers,
+    products: data?.productOptions ?? [],
+    sellers: data?.sellers ?? [],
+    buyers: data?.buyers ?? [],
     summary,
     loading,
     errorMsg,
     retry,
-    start,
-    end,
+    today,
   };
 }
