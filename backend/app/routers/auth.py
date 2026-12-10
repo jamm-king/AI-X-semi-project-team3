@@ -165,7 +165,7 @@ def login(
         key="refreshToken", # 브라우저 쿠키 저장소에 저장될 이름표
         value=refresh_token, # 브라우저 쿠키 저장소에 저장될 값
         httponly=True, # 자바스크립트 코드로 쿠키를 훔쳐보지 못하게 막음(해킹XSS 공격 방지)
-        secure=False,  # F : 암호화 되지 않은 http://통신에서도 브라우저가 쿠키 저장(★★★HTTPS 배포 시 True로 변경)
+        secure=settings.COOKIE_SECURE,
         samesite="lax", # 브라우저가 다른 도메인에서 쿠키를 보내는 것을 제한(보안 강화)★★★프론트/백앤드 도메인 다를때 none
         #★프론트엔드 요청시 credentials: "include"나 withCredentials: true 옵션 주기(포트번호 달라도 같은 사이트면 쿠키 전송)
         max_age=60 * 60 * 24 * REFRESH_TOKEN_EXPIRE_DAYS, #쿠키의 유효기간(초 단위)
@@ -220,7 +220,7 @@ def refresh_tokens(request: Request, response: Response):
         key="refreshToken",
         value=refresh_token,
         httponly=True,
-        secure=False,  # HTTPS 배포 시 True로 변경
+        secure=settings.COOKIE_SECURE,
         samesite="lax",
         max_age=60 * 60 * 24 * REFRESH_TOKEN_EXPIRE_DAYS,
         path="/",
@@ -238,7 +238,7 @@ def logout(response: Response):
         key="refreshToken",
         path="/",
         httponly=True,
-        secure=False,
+        secure=settings.COOKIE_SECURE,
         samesite="lax",
     )
     return {"message": "로그아웃 되었습니다."}

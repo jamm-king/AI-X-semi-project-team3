@@ -1,0 +1,12 @@
+**
+!Dockerfile
+!requirements-db.txt
+!config.py
+!app/
+!app/**
+**/__pycache__/
+**/*.py[cod]
+!ai/
+!ai/hgb_model.pkl
+!ai/encoder.pkl
+!ai/iqr_bounds.json

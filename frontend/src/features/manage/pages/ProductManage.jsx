@@ -13,7 +13,8 @@ import { fetchManageRows } from "../api/fetchManageList";
 const EMPTY_DATA = { products: [] };
 
 function resolveImageUrl(image) {
-  return new URL(image, API_BASE_URL || window.location.origin).href;
+  const apiUrl = new URL(API_BASE_URL || "/", window.location.origin);
+  return new URL(image, apiUrl).href;
 }
 const CATEGORIES = ["토너", "클렌져", "선케어", "미스트", "크림", "소모품", "건강기능식품", "마스크팩", "에센스"];
 

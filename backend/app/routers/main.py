@@ -3,7 +3,8 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 
 from app.images import get_local_uploader
-from app.routers import api_router  
+from app.routers import api_router
+from config import settings
 
 app = FastAPI()
 
@@ -15,7 +16,12 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-app.include_router(api_router)
+@app.get("/healthz", include_in_schema=False)
+def health_check():
+    return {"status": "ok"}
+
+
+app.include_router(api_router, prefix=settings.API_PREFIX)
 
 local_uploader = get_local_uploader()
 if local_uploader is not None:
