@@ -7,7 +7,7 @@ const FILE_TYPES = [
   { field: "imageFile", resultKey: "imageResult", label: "이미지 파일" },
   { field: "dataFile", resultKey: "dataResult", label: "데이터 파일" },
 ];
-const UPLOAD_TIMEOUT_MS = 120_000;
+const UPLOAD_TIMEOUT_MS = 300_000;
 
 function UploadResults({ results }) {
   const hasIssues = results.some(({ result }) => !result?.savedRows || result.errors.length);

@@ -1,8 +1,12 @@
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from app.routers import api_router  
+#from app.db import get_database
 
+#get_database().create_all()
 app = FastAPI()
+
+
 
 app.add_middleware(
     CORSMiddleware,

@@ -123,13 +123,6 @@ def signup(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="이미 등록된 이메일입니다.",
         )
-    ### DB 암호화(내부에서 비밀번호를 암호화(해싱)해서 저장) 확인 ####    
-    # 라우터에서 비밀번호 복제본을 만들면서 update에 적힌 항목만 덮어씀
-    # bcrypt로 해싱한 복사본 생성
-    # hashed_user_data = user_data.model_copy(
-    #     update={"password": hash_password(user_data.password)}
-    # )
-    # new_user = user_repo.create(data=hashed_user_data)
     
     new_user = user_repo.create(data=user_data)
     return new_user
