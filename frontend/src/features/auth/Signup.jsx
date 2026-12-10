@@ -1,11 +1,11 @@
 import { useContext, useState } from 'react'
 import { AuthContext } from './AuthContext'
 import './Auth.css';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, Navigate, useNavigate } from 'react-router-dom';
 import { auth } from '../../api/axios';
 
 const Signup = () => {
-  const { login, loading } = useContext(AuthContext);
+  const { login, loading, accessToken } = useContext(AuthContext);
   const navigate = useNavigate();
 
   const [email, setEmail] = useState("");
@@ -28,6 +28,9 @@ const Signup = () => {
       alert("가입은 완료됐지만 자동 로그인에 실패했습니다. 직접 로그인해 주세요.");
     }
   };
+
+  if (loading) return null;
+  if (accessToken) return <Navigate to="/dashboard" replace />;
 
   return (
     <main className="auth-page">
