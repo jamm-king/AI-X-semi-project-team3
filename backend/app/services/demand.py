@@ -42,7 +42,9 @@ class DemandService:
         self.demands = demands
         self.get_predictor = get_predictor
 
-    def predict(self, product_id: int, target_date: date) -> Demand:
+    def predict(
+        self, product_id: int, target_date: date, *, as_of: date | None = None
+    ) -> Demand:
         product = self.products.get(product_id)
         if product is None:
             raise NotFoundError("존재하지 않는 상품입니다.")
@@ -50,7 +52,9 @@ class DemandService:
         week_start = get_week_start(target_date)
         if week_start < date.min + timedelta(weeks=4):
             raise DemandInputError("직전 4주를 집계할 수 없는 날짜입니다.")
-        if week_start > business_today():
+        today = as_of or business_today()
+        last_allowed = today + timedelta(days=1) if today.weekday() == 6 else today
+        if week_start > last_allowed:
             raise DemandInputError("직전 주차 실적이 아직 없는 주는 예측할 수 없습니다.")
         predictor = self.get_predictor()
         bounds = predictor.order_bounds.get(product.product_code)
