@@ -1,7 +1,7 @@
 import datetime as dt
 from sqlalchemy import func, select
 from app.enums import LogTarget, LogType, OrderState
-from app.models import Buyer, Order, OrderProduct, Product
+from app.models import Buyer, Order, OrderProduct, Outbound, Product
 from app.repositories.base import BaseRepository, Page
 from app.repositories.inputs import OrderCreate, to_datetime
 
@@ -39,24 +39,42 @@ class OrderRepository(BaseRepository[Order]):
         )
         return {product_id: qty for product_id, qty in rows}
 
-    def weekly_totals(
+    def daily_order_totals(
         self, product_id: int, start_date: dt.date, end_date: dt.date
     ) -> dict[dt.date, int]:
         day = func.date(Order.order_date)
         stmt = (
             select(day, func.sum(OrderProduct.order_qty))
-            .join(OrderProduct, OrderProduct.order_id == Order.id)
+            .join(Order, Order.id == OrderProduct.order_id)
             .where(OrderProduct.product_id == product_id)
             .group_by(day)
         )
-        totals: dict[dt.date, int] = {}
-        for day_value, qty in self.session.execute(
+        rows = self.session.execute(
             self._in_period(stmt, Order.order_date, start_date, end_date)
-        ):
-            order_day = dt.date.fromisoformat(str(day_value))
-            week = order_day - dt.timedelta(days=order_day.weekday())
+        )
+        return {dt.date.fromisoformat(str(day_value)): qty for day_value, qty in rows}
+
+    def weekly_totals(
+        self, product_id: int, start_date: dt.date, end_date: dt.date
+    ) -> dict[dt.date, int]:
+        totals: dict[dt.date, int] = {}
+        for day, qty in self.daily_order_totals(product_id, start_date, end_date).items():
+            week = day - dt.timedelta(days=day.weekday())
             totals[week] = totals.get(week, 0) + qty
         return totals
+
+    def pending_qty(self, product_id: int, through: dt.date) -> int:
+        stmt = (
+            select(func.sum(OrderProduct.order_qty - func.coalesce(Outbound.outbound_qty, 0)))
+            .join(Order, Order.id == OrderProduct.order_id)
+            .outerjoin(OrderProduct.outbound)
+            .where(
+                OrderProduct.product_id == product_id,
+                OrderProduct.state.in_((OrderState.RECEIVED, OrderState.PARTIAL)),
+            )
+        )
+        stmt = self._in_period(stmt, Order.order_date, None, through)
+        return int(self.session.scalar(stmt) or 0)
 
     def first_order_date(self, product_id: int, end_date: dt.date) -> dt.date | None:
         stmt = (

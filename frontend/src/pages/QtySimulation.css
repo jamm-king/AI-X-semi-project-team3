@@ -71,17 +71,6 @@
   color: #475569;
 }
 
-.simulation-date-range {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-}
-
-.simulation-range-sep {
-  color: #64748b;
-  font-size: 13px;
-}
-
 .simulation-input,
 .simulation-select {
   height: 38px;
@@ -160,4 +149,108 @@
 .simulation-chart-body {
   padding: 20px;
   min-height: 360px;
+}
+
+.simulation-output {
+  display: flex;
+  align-items: center;
+  background-color: #f8fafc;
+  font-variant-numeric: tabular-nums;
+}
+
+.simulation-chart-note,
+.simulation-empty,
+.simulation-legend {
+  color: #475569;
+  font-size: 13px;
+}
+
+.simulation-chart-note {
+  margin: 0 0 12px;
+}
+
+.simulation-metrics {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14px 28px;
+  padding: 16px 20px;
+  margin-bottom: 18px;
+  border-radius: 10px;
+  background: #f3f7f6;
+}
+
+.simulation-metrics > div {
+  flex: 1 1 145px;
+  display: grid;
+  gap: 5px;
+}
+
+.simulation-metrics span {
+  color: #52655f;
+  font-size: 12px;
+}
+
+.simulation-metrics strong {
+  color: #173f37;
+  font-size: clamp(20px, 2vw, 28px);
+  font-variant-numeric: tabular-nums;
+}
+
+.simulation-chart-scroll text.simulation-point-label {
+  font-weight: 650;
+  fill: #17473d;
+  stroke: white;
+  stroke-width: 3px;
+  paint-order: stroke;
+}
+
+.simulation-chart-scroll text.simulation-target-label {
+  fill: #a4332b;
+  font-weight: 600;
+  stroke: white;
+  stroke-width: 3px;
+  paint-order: stroke;
+}
+
+.simulation-empty {
+  padding: 100px 0;
+  text-align: center;
+}
+
+.simulation-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 20px;
+}
+
+.simulation-legend span {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+}
+
+.simulation-actual-key,
+.simulation-forecast-key {
+  width: 20px;
+  border-top: 2px solid #334155;
+}
+
+.simulation-forecast-key {
+  border-top: 2px dashed #0f766e;
+}
+
+.simulation-chart-scroll {
+  overflow-x: auto;
+}
+
+.simulation-chart-scroll svg {
+  display: block;
+  width: 100%;
+  min-width: 490px;
+}
+
+.simulation-chart-scroll text {
+  fill: #475569;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
 }

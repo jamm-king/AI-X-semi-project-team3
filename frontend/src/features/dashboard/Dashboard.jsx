@@ -26,7 +26,7 @@ const Dashboard = () => {
       <div className="dashboard-header">
         <h2 className="dashboard-title">대시보드</h2>
         <p className="dashboard-desc">
-          상품, 고객사, 기간을 고르면 재고 현황과 예측을 함께 보여준다
+          상품·거래처·기간을 고르면 재고 현황과 예측을 함께 보여준다
         </p>
       </div>
       <DashboardFilter
