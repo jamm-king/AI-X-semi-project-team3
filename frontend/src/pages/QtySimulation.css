@@ -147,8 +147,8 @@
 }
 
 .simulation-chart-body {
-  padding: 20px;
-  min-height: 360px;
+  padding: 18px 20px;
+  min-height: 320px;
 }
 
 .simulation-output {
@@ -213,7 +213,7 @@
 }
 
 .simulation-empty {
-  padding: 100px 0;
+  padding: 86px 0;
   text-align: center;
 }
 
@@ -245,8 +245,9 @@
 
 .simulation-chart-scroll svg {
   display: block;
-  width: 100%;
+  width: min(95%, calc(50% + 420px));
   min-width: 490px;
+  margin-inline: auto;
 }
 
 .simulation-chart-scroll text {
