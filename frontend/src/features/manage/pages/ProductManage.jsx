@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { api } from "../../../api/axios";
+import { api, API_BASE_URL } from "../../../api/axios";
 import "../Manage.css";
 import ManageLayout from "../components/ManageLayout";
 import ManageForm from "../components/ManageForm";
@@ -11,6 +11,10 @@ import useRowEdit from "../hooks/useRowEdit";
 import { fetchManageRows } from "../api/fetchManageList";
 
 const EMPTY_DATA = { products: [] };
+
+function resolveImageUrl(image) {
+  return new URL(image, API_BASE_URL || window.location.origin).href;
+}
 const CATEGORIES = ["토너", "클렌져", "선케어", "미스트", "크림", "소모품", "건강기능식품", "마스크팩", "에센스"];
 
 const COLUMNS = [
@@ -278,7 +282,7 @@ const ProductManage = ({ selectedId = null }) => {
                   <div className="manage-img-picker">
                     {draft.image ? (
                       <img
-                        src={draft.image}
+                        src={resolveImageUrl(draft.image)}
                         alt="수정 미리보기"
                         className="manage-thumb"
                       />
@@ -302,7 +306,7 @@ const ProductManage = ({ selectedId = null }) => {
                   </div>
                 ) : row.image ? (
                   <img
-                    src={row.image}
+                    src={resolveImageUrl(row.image)}
                     alt={row.name}
                     className="manage-thumb"
                   />
