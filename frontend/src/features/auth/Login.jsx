@@ -1,10 +1,10 @@
 import { useContext, useState } from 'react'
 import { AuthContext } from './AuthContext'
 import './Auth.css';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, Navigate, useNavigate } from 'react-router-dom';
 
 const Login = () => {
-  const { login, loading } = useContext(AuthContext);
+  const { login, loading, accessToken } = useContext(AuthContext);
   const navigate = useNavigate();
 
   const [email, setEmail] = useState("");
@@ -21,6 +21,9 @@ const Login = () => {
       alert("로그인 실패");
     }
   };
+
+  if (loading) return null;
+  if (accessToken) return <Navigate to="/dashboard" replace />;
 
   return (
     <main className="auth-page">
