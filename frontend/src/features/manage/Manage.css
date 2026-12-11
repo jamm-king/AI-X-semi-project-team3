@@ -41,6 +41,14 @@
   padding: 16px 20px;
 }
 
+.outbound-order-items {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  margin-top: 14px;
+  font-size: 13px;
+}
+
 .manage-form-grid {
   display: flex;
   flex-wrap: wrap;

@@ -70,6 +70,7 @@ def create_order(order_data: OrderCreate, repo: OrderRepoDep):
 @router.get("", response_model=ApiResponse[PageResponse[OrderResponse]])
 def get_orders(
     repo: OrderRepoDep,
+    readyToShip: bool = False,
     state: OrderState | None = Query(default=None, description="주문 상태 필터"),
     startDate: Date | None = Query(default=None, description="조회 시작일 (YYYY-MM-DD)"),
     endDate: Date | None = Query(default=None, description="조회 종료일 (YYYY-MM-DD)"),
@@ -77,7 +78,7 @@ def get_orders(
     size: int = Query(default=10, ge=1, le=100, description="한 페이지당 개수 (1~100)"),
 ):
     page_data = repo.page_search(
-        state=state, start_date=startDate, end_date=endDate, page=page, size=size
+        state=state, start_date=startDate, end_date=endDate, page=page, size=size, ready_to_ship=readyToShip
     )
 
     return ApiResponse(

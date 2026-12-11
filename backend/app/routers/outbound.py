@@ -45,7 +45,7 @@ def create_outbound(outbound_data: OutboundCreate, repo: OutboundRepoDep):
         if outbound_data.type.upper() == "SALE":
             if not outbound_data.orderId:
                 raise ValueError("주문 출고 시 order 정보가 필요합니다.")
-            new_outbound = repo.ship_order(order_id=outbound_data.orderId)
+            new_outbound = repo.ship_order(order_id=outbound_data.orderId, date=outbound_data.date)
 
         # 기타 출고인 경우
         else:

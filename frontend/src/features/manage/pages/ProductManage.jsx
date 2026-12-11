@@ -16,6 +16,17 @@ function resolveImageUrl(image) {
   const apiUrl = new URL(API_BASE_URL || "/", window.location.origin);
   return new URL(image, apiUrl).href;
 }
+
+function productFormData({ id, code, name, category, file }) {
+  const body = new FormData();
+  if (id != null) body.append("id", String(id));
+  body.append("code", code.trim());
+  body.append("name", name.trim());
+  body.append("category", category);
+  if (file) body.append("image", file);
+  return body;
+}
+
 const CATEGORIES = ["토너", "클렌져", "선케어", "미스트", "크림", "소모품", "건강기능식품", "마스크팩", "에센스"];
 
 const COLUMNS = [
@@ -78,24 +89,8 @@ const ProductManage = ({ selectedId = null }) => {
       return setErrorMsg("상품코드, 상품명, 카테고리를 입력하세요.");
     }
 
-    const payload = {
-      product_code: productCode.trim(),
-      name: name.trim(),
-      category,
-      image: imagePreview || null,
-    };
-
     await execRequest(async () => {
-      const body = imageFile
-        ? (() => {
-            const fd = new FormData();
-            fd.append("product_code", payload.product_code);
-            fd.append("name", payload.name);
-            fd.append("category", payload.category);
-            fd.append("image", imageFile);
-            return fd;
-          })()
-        : payload;
+      const body = productFormData({ code: productCode, name, category, file: imageFile });
       await api.post("/product", body);
       resetCreateForm();
     }, "상품 등록에 실패했습니다.");
@@ -105,7 +100,7 @@ const ProductManage = ({ selectedId = null }) => {
   const handleEdit = (row) => {
     setErrorMsg("");
     startEdit(row.id, {
-      product_code: row.product_code ?? row.code ?? "",
+      code: row.code ?? "",
       name: row.name ?? "",
       category: row.category || CATEGORIES[0],
       image: row.image ?? "",
@@ -125,31 +120,12 @@ const ProductManage = ({ selectedId = null }) => {
   const saveEdit = async (row) => {
     if (!draft) return;
     setErrorMsg("");
-    if (!draft.product_code.trim() || !draft.name.trim() || !draft.category) {
+    if (!draft.code.trim() || !draft.name.trim() || !draft.category) {
       return setErrorMsg("수정할 상품코드, 상품명, 카테고리를 확인하세요.");
     }
 
-    const payload = {
-      id: row.id,
-      product_code: draft.product_code.trim(),
-      name: draft.name.trim(),
-      category: draft.category,
-      image: draft.image || null,
-    };
-
     await execRequest(async () => {
-      const body = draft.file
-        ? (() => {
-            const fd = new FormData();
-            fd.append("id", String(row.id));
-            fd.append("product_code", payload.product_code);
-            fd.append("name", payload.name);
-            fd.append("category", payload.category);
-            fd.append("image", draft.file);
-            return fd;
-          })()
-        : payload;
-      await api.put("/product", body);
+      await api.put("/product", productFormData({ ...draft, id: row.id }));
       finishEdit();
     }, "상품 수정에 실패했습니다.");
   };
@@ -273,7 +249,7 @@ const ProductManage = ({ selectedId = null }) => {
       >
         {products.map((row) => {
           const editing = isEditing(row.id);
-          const codeText = row.product_code ?? row.code ?? "-";
+          const codeText = row.code ?? "-";
           const stockQty = row.product_qty ?? row.qty ?? 0;
 
           return (
@@ -321,9 +297,9 @@ const ProductManage = ({ selectedId = null }) => {
                   <input
                     type="text"
                     className="manage-cell-input"
-                    value={draft.product_code}
+                    value={draft.code}
                     onChange={(e) =>
-                      updateDraft("product_code", e.target.value)
+                      updateDraft("code", e.target.value)
                     }
                   />
                 ) : (
