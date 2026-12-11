@@ -1,5 +1,5 @@
 from datetime import date as Date, datetime
-from typing import Literal
+from typing import Annotated, Literal
 
 from fastapi import APIRouter, HTTPException, Query, status
 from pydantic import AliasChoices, AliasPath, BaseModel, Field
@@ -21,7 +21,8 @@ class SaleOutboundCreate(BaseModel):
     date: Date | datetime
     type: Literal["SALE"]
     orderId: int = Field(gt=0)
-    items: list[SaleItem] = Field(min_length=1)
+    items: list[SaleItem] = Field(default_factory=list)
+    failedProductIds: list[Annotated[int, Field(gt=0, strict=True)]] = Field(default_factory=list)
 
 
 class OtherOutboundCreate(BaseModel):
@@ -57,12 +58,14 @@ def create_outbound(outbound_data: SaleOutboundCreate | OtherOutboundCreate, rep
     try:
         if isinstance(outbound_data, SaleOutboundCreate):
             quantities = {item.productId: item.qty for item in outbound_data.items}
-            if len(quantities) != len(outbound_data.items):
+            failed = set(outbound_data.failedProductIds)
+            if len(quantities) != len(outbound_data.items) or len(failed) != len(outbound_data.failedProductIds):
                 raise ValueError("같은 상품을 두 번 지정할 수 없습니다.")
             new_outbound = repo.ship_order(
                 order_id=outbound_data.orderId,
                 date=outbound_data.date,
                 quantities=quantities,
+                failed_product_ids=failed,
             )
         else:
             new_outbound = repo.register_other(data=outbound_data)

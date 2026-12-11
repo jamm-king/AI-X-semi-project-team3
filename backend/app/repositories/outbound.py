@@ -32,7 +32,11 @@ class OutboundRepository(BaseRepository[Outbound]):
         ) or 0
 
     def ship_order(
-        self, order_id: int, date: dt.date | dt.datetime, quantities: dict[int, int]
+        self,
+        order_id: int,
+        date: dt.date | dt.datetime,
+        quantities: dict[int, int],
+        failed_product_ids: set[int],
     ) -> list[Outbound]:
         with self._transaction():
             order = self._get_or_raise(Order, order_id, lock=True)
@@ -42,19 +46,28 @@ class OutboundRepository(BaseRepository[Outbound]):
             }
             if not waiting:
                 raise ValueError("이미 출고 처리가 끝난 주문입니다.")
-            if quantities.keys() != waiting.keys():
-                raise ValueError("주문 내역이 일치하지 않습니다. 접수된 모든 상품의 수량을 확인하세요.")
+            if quantities.keys() & failed_product_ids:
+                raise ValueError("같은 상품을 출고와 출고 실패로 동시에 처리할 수 없습니다.")
+            requested = quantities.keys() | failed_product_ids
+            if not requested <= waiting.keys():
+                raise ValueError("이 주문의 접수 상태인 상품만 처리할 수 있습니다.")
+            if not failed_product_ids and not any(quantities.values()):
+                raise ValueError("출고하거나 실패 처리할 상품을 선택하세요.")
 
             shipped = []
             shipment_date = to_datetime(date)
-            for product_id in sorted(waiting):
+            for product_id in sorted(requested):
                 item = waiting[product_id]
-                qty = quantities[product_id]
-                if not 0 <= qty <= item.order_qty:
-                    raise ValueError(f"출고 수량은 0개부터 주문 수량 {item.order_qty}개까지 입력하세요.")
-                if qty > 0:
+                if product_id in failed_product_ids:
+                    item.state = OrderState.FAILED
+                else:
+                    qty = quantities[product_id]
+                    if qty == 0:
+                        continue
+                    if not 0 < qty <= item.order_qty:
+                        raise ValueError(f"출고 수량은 주문 수량 {item.order_qty}개를 초과할 수 없습니다.")
                     shipped.append(self._ship_item(item, shipment_date, qty))
-                item.update_state()
+                    item.update_state()
                 self._log(LogType.UPDATE, LogTarget.ORDER_PRODUCT)
 
             order.update_state()

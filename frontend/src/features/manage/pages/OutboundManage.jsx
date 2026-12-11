@@ -64,16 +64,32 @@ function SaleItems({ rows, onChange }) {
               <th>상품명</th>
               <th className="text-right">주문 수량</th>
               <th className="text-right">현재고</th>
+              <th>처리</th>
               <th className="text-right">출고 수량</th>
               <th className="text-right">부족 수량</th>
             </tr>
           </thead>
           <tbody>
-            {rows.map(({ product, orderQty, limit, value, valid }) => (
+            {rows.map(({ product, orderQty, limit, value, valid, action }) => (
               <tr key={product.id}>
                 <td>{product.name}</td>
                 <td className="text-right">{orderQty.toLocaleString()}개</td>
                 <td className="text-right">{product.qty.toLocaleString()}개</td>
+                <td>
+                  <select
+                    className="manage-cell-select"
+                    aria-label={`${product.name} 출고 처리`}
+                    value={action}
+                    onChange={(e) => {
+                      const next = e.target.value;
+                      onChange(product.id, next, next === "SHIP" ? String(limit) : "0");
+                    }}
+                  >
+                    <option value="SHIP" disabled={limit === 0}>출고</option>
+                    <option value="HOLD">보류</option>
+                    <option value="FAIL">출고 실패</option>
+                  </select>
+                </td>
                 <td className="text-right">
                   <input
                     className="manage-cell-input manage-cell-input--num"
@@ -81,9 +97,13 @@ function SaleItems({ rows, onChange }) {
                     type="number"
                     min="0"
                     max={limit}
+                    disabled={action === "FAIL" || (limit === 0 && value === "0")}
                     required
                     value={value}
-                    onChange={(e) => onChange(product.id, e.target.value)}
+                    onChange={(e) => {
+                      const qty = e.target.value;
+                      onChange(product.id, qty !== "" && Number(qty) === 0 ? "HOLD" : "SHIP", qty);
+                    }}
                   />
                 </td>
                 <td className="text-right">
@@ -110,7 +130,7 @@ const OutboundManage = ({ selectedId = null }) => {
   const [date, setDate] = useState(today);
   const [type, setType] = useState(SALE);
   const [orderId, setOrderId] = useState("");
-  const [quantities, setQuantities] = useState({});
+  const [decisions, setDecisions] = useState({});
   const [selectedProduct, setProductId] = useState(null);
   const productId = selectedProduct ?? String(products[0]?.id ?? "");
   const [qty, setQty] = useState("");
@@ -119,32 +139,45 @@ const OutboundManage = ({ selectedId = null }) => {
     .filter((item) => item.state === "주문접수")
     .map(({ product, orderQty }) => {
       const limit = Math.min(orderQty, product.qty);
-      const value = quantities[product.id] ?? String(limit);
+      const { action, value } = decisions[product.id] ?? {
+        action: limit > 0 ? "SHIP" : "HOLD",
+        value: String(limit),
+      };
       const amount = Number(value);
       const valid = value !== "" && Number.isSafeInteger(amount) && amount >= 0 && amount <= limit;
-      return { product, orderQty, limit, value, valid };
+      return { product, orderQty, limit, value, valid, action };
     });
 
   const selectOrder = (id) => {
     setOrderId(id);
-    setQuantities({});
+    setDecisions({});
     setErrorMsg("");
   };
 
-  const changeQuantity = (id, value) => {
-    setQuantities((prev) => ({ ...prev, [id]: value }));
+  const changeDecision = (id, action, value) => {
+    setDecisions((prev) => ({ ...prev, [id]: { action, value } }));
   };
 
   const handleCreate = async (e) => {
     e.preventDefault();
     if (!date) return setErrorMsg("출고일을 입력하세요.");
+    const shipments = rows.filter((row) => row.action === "SHIP");
+    const failures = rows.filter((row) => row.action === "FAIL");
     if (type === SALE) {
       if (!order || !rows.length) return setErrorMsg("출고할 주문을 선택하세요.");
       if (rows.some((row) => !row.valid)) {
         return setErrorMsg("출고 수량은 주문 수량과 현재고를 넘지 않는 0 이상의 정수로 입력하세요.");
       }
-      if (rows.every((row) => Number(row.value) === 0) &&
-          !window.confirm("모든 상품의 출고 수량이 0개입니다. 이 주문을 출고 실패로 종료할까요?")) return;
+      if (!shipments.length && !failures.length) {
+        return setErrorMsg("출고하거나 실패 처리할 상품을 선택하세요.");
+      }
+      if (failures.length) {
+        const names = failures.map((row) => row.product.name).join("\n");
+        const question = shipments.length
+          ? `다음 상품을 출고 실패로 처리하고 다른 ${shipments.length}개 품목을 출고하시겠습니까?`
+          : "다음 상품을 출고 실패로 처리하시겠습니까?";
+        if (!window.confirm(`${question}\n\n${names}`)) return;
+      }
     } else if (!productId || !Number.isSafeInteger(Number(qty)) || Number(qty) < 1) {
       return setErrorMsg("상품을 선택하고 수량을 양의 정수로 입력하세요.");
     }
@@ -154,7 +187,11 @@ const OutboundManage = ({ selectedId = null }) => {
           date,
           type: "SALE",
           orderId: order.id,
-          items: rows.map(({ product, value }) => ({ productId: product.id, qty: Number(value) })),
+          items: shipments.map(({ product, value }) => ({
+            productId: product.id,
+            qty: Number(value),
+          })),
+          failedProductIds: failures.map((row) => row.product.id),
         }
       : { date, type: "OTHER", productId: Number(productId), qty: Number(qty) };
 
@@ -219,7 +256,7 @@ const OutboundManage = ({ selectedId = null }) => {
         onSubmit={handleCreate}
         submitPlacement={type === SALE && order ? "footer" : "inline"}
         details={order && type === SALE && (
-          <SaleItems rows={rows} onChange={changeQuantity} />
+          <SaleItems rows={rows} onChange={changeDecision} />
         )}
       >
         <FormField label="출고일" htmlFor="outbound-date">
