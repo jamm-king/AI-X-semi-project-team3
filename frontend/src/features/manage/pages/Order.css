@@ -1,0 +1,56 @@
+.order-details {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin-top: 18px;
+  padding-top: 18px;
+  border-top: 1px solid #E2E8F0;
+}
+.order-detail {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 14px;
+}
+.order-detail .manage-field--wide {
+  flex: 1 1 260px;
+  min-width: 150px;
+}
+.order-detail .manage-field--narrow {
+  width: 140px;
+  min-width: 120px;
+}
+.order-detail-add-btn {
+  width: 100%;
+  height: 38px;
+  padding: 0 14px;
+  border: 1px dashed #CBD5E1;
+  border-radius: 8px;
+  background-color: #FFFFFF;
+  color: #475569;
+  font-size: 0.875rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+.order-detail-add-btn:hover {
+  background-color: #F8FAFC;
+  border-color: #16A34A;
+  color: #16A34A;
+}
+.order-detail-delete-btn {
+  height: 38px;
+  padding: 0 14px;
+  border: 1px solid #FCA5A5;
+  border-radius: 8px;
+  background-color: #FFFFFF;
+  color: #DC2626;
+  font-size: 0.875rem;
+  cursor: pointer;
+}
+.order-detail-delete-btn:hover:not(:disabled) {
+  background-color: #FEF2F2;
+}
+.order-detail-delete-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
