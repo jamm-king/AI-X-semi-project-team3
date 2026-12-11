@@ -33,7 +33,7 @@ class Order(Base):
             self.state = OrderState.SHIPPED
         elif states & {OrderState.SHIPPED, OrderState.PARTIAL}:
             self.state = OrderState.PARTIAL
-        elif OrderState.FAILED in states:
+        elif states == {OrderState.FAILED}:
             self.state = OrderState.FAILED
         else:
             self.state = OrderState.RECEIVED

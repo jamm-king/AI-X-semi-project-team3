@@ -1,4 +1,5 @@
 from datetime import date as Date, datetime
+from typing import Annotated, Literal
 
 from fastapi import APIRouter, HTTPException, Query, status
 from pydantic import AliasChoices, AliasPath, BaseModel, Field
@@ -11,18 +12,32 @@ from app.schemas import ApiResponse, BaseResponse, PageResponse
 router = APIRouter(prefix="/outbound", tags=["Outbound"])
 
 
-class OutboundCreate(BaseModel):
-    date: Date | datetime = Field(..., description="출고 일자")
-    productId: int | None = Field(default=None, description="상품 ID")
-    qty: int | None = Field(default=None, gt=0, description="출고 수량 (1개 이상)")
-    type: str = Field(
-        default="OTHER",
-        description="출고 구분 (SALE: 주문출고 / OTHER: 기타출고)",
-    )
-    orderId: int | None = Field(default=None, description="주문 ID")
-    
-class OutboundUpdate(OutboundCreate):
-    id: int = Field(..., description="수정할 출고 ID")
+class SaleItem(BaseModel):
+    productId: int = Field(gt=0, strict=True)
+    qty: int = Field(ge=0, strict=True)
+
+
+class SaleOutboundCreate(BaseModel):
+    date: Date | datetime
+    type: Literal["SALE"]
+    orderId: int = Field(gt=0)
+    items: list[SaleItem] = Field(default_factory=list)
+    failedProductIds: list[Annotated[int, Field(gt=0, strict=True)]] = Field(default_factory=list)
+
+
+class OtherOutboundCreate(BaseModel):
+    date: Date | datetime
+    type: Literal["OTHER"] = "OTHER"
+    productId: int = Field(gt=0)
+    qty: int = Field(gt=0)
+
+
+class OutboundUpdate(BaseModel):
+    id: int = Field(gt=0)
+    date: Date | datetime
+    type: Literal["SALE", "OTHER"]
+    productId: int = Field(gt=0)
+    qty: int = Field(gt=0)
 
 
 class OutboundResponse(BaseResponse):
@@ -39,18 +54,20 @@ class OutboundResponse(BaseResponse):
 
 # 출고 등록 (POST /outbound)
 @router.post("", response_model=ApiResponse[OutboundResponse | list[OutboundResponse]])
-def create_outbound(outbound_data: OutboundCreate, repo: OutboundRepoDep):
+def create_outbound(outbound_data: SaleOutboundCreate | OtherOutboundCreate, repo: OutboundRepoDep):
     try:
-        # 주문 출고인 경우
-        if outbound_data.type.upper() == "SALE":
-            if not outbound_data.orderId:
-                raise ValueError("주문 출고 시 order 정보가 필요합니다.")
-            new_outbound = repo.ship_order(order_id=outbound_data.orderId, date=outbound_data.date)
-
-        # 기타 출고인 경우
+        if isinstance(outbound_data, SaleOutboundCreate):
+            quantities = {item.productId: item.qty for item in outbound_data.items}
+            failed = set(outbound_data.failedProductIds)
+            if len(quantities) != len(outbound_data.items) or len(failed) != len(outbound_data.failedProductIds):
+                raise ValueError("같은 상품을 두 번 지정할 수 없습니다.")
+            new_outbound = repo.ship_order(
+                order_id=outbound_data.orderId,
+                date=outbound_data.date,
+                quantities=quantities,
+                failed_product_ids=failed,
+            )
         else:
-            if not outbound_data.productId or not outbound_data.qty:
-                raise ValueError("기타 출고 시 productId와 qty가 필요합니다.")
             new_outbound = repo.register_other(data=outbound_data)
     except ValueError as e:
         raise HTTPException(
