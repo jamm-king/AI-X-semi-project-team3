@@ -42,11 +42,11 @@
 }
 
 .outbound-order-items {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px 16px;
   margin-top: 14px;
-  font-size: 13px;
+}
+
+.outbound-order-items .manage-cell-input:invalid {
+  border-color: #b91c1c;
 }
 
 .manage-form-grid {

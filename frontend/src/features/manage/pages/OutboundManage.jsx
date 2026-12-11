@@ -54,6 +54,50 @@ function productOptions(products) {
   ));
 }
 
+function SaleItems({ rows, onChange }) {
+  return (
+    <div className="outbound-order-items">
+      <div className="manage-table-wrap">
+        <table className="manage-table" aria-label="상품별 판매 출고 수량">
+          <thead>
+            <tr>
+              <th>상품명</th>
+              <th className="text-right">주문 수량</th>
+              <th className="text-right">현재고</th>
+              <th className="text-right">출고 수량</th>
+              <th className="text-right">부족 수량</th>
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map(({ product, orderQty, limit, value, valid }) => (
+              <tr key={product.id}>
+                <td>{product.name}</td>
+                <td className="text-right">{orderQty.toLocaleString()}개</td>
+                <td className="text-right">{product.qty.toLocaleString()}개</td>
+                <td className="text-right">
+                  <input
+                    className="manage-cell-input manage-cell-input--num"
+                    aria-label={`${product.name} 출고 수량`}
+                    type="number"
+                    min="0"
+                    max={limit}
+                    required
+                    value={value}
+                    onChange={(e) => onChange(product.id, e.target.value)}
+                  />
+                </td>
+                <td className="text-right">
+                  {valid ? `${(orderQty - Number(value)).toLocaleString()}개` : "—"}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  );
+}
+
 const OutboundManage = ({ selectedId = null }) => {
   const fetchRows = useCallback(
     (page, pageSize) => fetchData(page, pageSize, selectedId),
@@ -66,31 +110,57 @@ const OutboundManage = ({ selectedId = null }) => {
   const [date, setDate] = useState(today);
   const [type, setType] = useState(SALE);
   const [orderId, setOrderId] = useState("");
+  const [quantities, setQuantities] = useState({});
   const [selectedProduct, setProductId] = useState(null);
   const productId = selectedProduct ?? String(products[0]?.id ?? "");
   const [qty, setQty] = useState("");
   const order = orders.find((item) => String(item.id) === orderId);
-  const waiting = order?.orderDetails.filter((item) => item.state === "주문접수") ?? [];
+  const rows = (order?.orderDetails ?? [])
+    .filter((item) => item.state === "주문접수")
+    .map(({ product, orderQty }) => {
+      const limit = Math.min(orderQty, product.qty);
+      const value = quantities[product.id] ?? String(limit);
+      const amount = Number(value);
+      const valid = value !== "" && Number.isSafeInteger(amount) && amount >= 0 && amount <= limit;
+      return { product, orderQty, limit, value, valid };
+    });
+
+  const selectOrder = (id) => {
+    setOrderId(id);
+    setQuantities({});
+    setErrorMsg("");
+  };
+
+  const changeQuantity = (id, value) => {
+    setQuantities((prev) => ({ ...prev, [id]: value }));
+  };
 
   const handleCreate = async (e) => {
     e.preventDefault();
     if (!date) return setErrorMsg("출고일을 입력하세요.");
     if (type === SALE) {
-      if (!order || !waiting.length) return setErrorMsg("출고할 주문을 선택하세요.");
-      if (!waiting.some((item) => item.product.qty > 0)) {
-        return setErrorMsg("출고할 수 있는 재고가 없습니다.");
+      if (!order || !rows.length) return setErrorMsg("출고할 주문을 선택하세요.");
+      if (rows.some((row) => !row.valid)) {
+        return setErrorMsg("출고 수량은 주문 수량과 현재고를 넘지 않는 0 이상의 정수로 입력하세요.");
       }
+      if (rows.every((row) => Number(row.value) === 0) &&
+          !window.confirm("모든 상품의 출고 수량이 0개입니다. 이 주문을 출고 실패로 종료할까요?")) return;
     } else if (!productId || !Number.isSafeInteger(Number(qty)) || Number(qty) < 1) {
       return setErrorMsg("상품을 선택하고 수량을 양의 정수로 입력하세요.");
     }
 
     const payload = type === SALE
-      ? { date, type: "SALE", orderId: order.id }
+      ? {
+          date,
+          type: "SALE",
+          orderId: order.id,
+          items: rows.map(({ product, value }) => ({ productId: product.id, qty: Number(value) })),
+        }
       : { date, type: "OTHER", productId: Number(productId), qty: Number(qty) };
 
     await execRequest(async () => {
       await api.post("/outbound", payload);
-      setOrderId("");
+      selectOrder("");
       setQty("");
     }, "출고 등록에 실패했습니다.");
   };
@@ -147,16 +217,9 @@ const OutboundManage = ({ selectedId = null }) => {
     >
       <ManageForm
         onSubmit={handleCreate}
+        submitPlacement={type === SALE && order ? "footer" : "inline"}
         details={order && type === SALE && (
-          <div className="outbound-order-items">
-            <strong>출고 예정 수량</strong>
-            {waiting.map(({ product, orderQty }) => (
-              <span key={product.id}>
-                {product.name} {Math.min(orderQty, product.qty).toLocaleString()}개
-                {product.qty < orderQty && <> (주문 {orderQty.toLocaleString()}개, 재고 부족)</>}
-              </span>
-            ))}
-          </div>
+          <SaleItems rows={rows} onChange={changeQuantity} />
         )}
       >
         <FormField label="출고일" htmlFor="outbound-date">
@@ -187,7 +250,7 @@ const OutboundManage = ({ selectedId = null }) => {
               id="outbound-order"
               className="manage-select"
               value={order ? orderId : ""}
-              onChange={(e) => setOrderId(e.target.value)}
+              onChange={(e) => selectOrder(e.target.value)}
             >
               <option value="">{orders.length ? "주문 선택" : "접수된 주문이 없습니다"}</option>
               {orders.map((item) => (
