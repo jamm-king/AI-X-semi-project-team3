@@ -8,21 +8,14 @@ import ManageTable from "../components/ManageTable";
 import RowActions from "../components/RowActions";
 import useManage from "../hooks/useManage";
 import useRowEdit from "../hooks/useRowEdit";
-import { fetchManageList, fetchManageRows } from "../api/fetchManageList";
+import { fetchManageRows } from "../api/fetchManageList";
 
 const SALE = "판매";
 const OTHER = "판매 외 출고";
 
-const EMPTY_DATA = { outbounds: [], products: [], buyers: [] };
-const today = () => new Date().toISOString().slice(0, 10);
-const toDateInput = (v) => (v ? String(v).slice(0, 10) : today());
-const sortDesc = (list) =>
-  [...list].sort(
-    (a, b) =>
-      String(b.date ?? b.outbound_date).localeCompare(
-        String(a.date ?? a.outbound_date),
-      ) || (b.id || 0) - (a.id || 0),
-  );
+const EMPTY_DATA = { outbounds: [], products: [], orders: [] };
+const today = () => new Date().toLocaleDateString("sv-SE", { timeZone: "Asia/Seoul" });
+const toDateInput = (date) => date.slice(0, 10);
 
 const COLUMNS = [
   { key: "출고일", label: "출고일" },
@@ -33,13 +26,32 @@ const COLUMNS = [
   { key: "관리", label: "관리", className: "text-center" },
 ];
 
+async function fetchOptions(path, params = {}) {
+  const options = [];
+  for (let page = 1; ; page++) {
+    const { data } = await api.get(path, { params: { ...params, page, size: 100 } });
+    const { items, total } = data.data;
+    options.push(...items);
+    if (!items.length || options.length >= total) return options;
+  }
+}
+
 async function fetchData(page, pageSize, selectedId) {
-  const [outbounds, products, buyers] = await Promise.all([
+  const [outbounds, products, orders] = await Promise.all([
     fetchManageRows("/outbound", page + 1, pageSize, selectedId),
-    fetchManageList("/product", 1, 100),
-    fetchManageList("/buyer", 1, 100),
+    fetchOptions("/product"),
+    fetchOptions("/order", { readyToShip: true }),
   ]);
-  return { outbounds: sortDesc(outbounds), products, buyers };
+  outbounds.sort((a, b) => b.date.localeCompare(a.date) || b.id - a.id);
+  return { outbounds, products, orders };
+}
+
+function productOptions(products) {
+  return products.map((product) => (
+    <option key={product.id} value={product.id}>
+      {product.code} {product.name}
+    </option>
+  ));
 }
 
 const OutboundManage = ({ selectedId = null }) => {
@@ -49,138 +61,68 @@ const OutboundManage = ({ selectedId = null }) => {
   );
   const { items, page, setPage, pageSize, errorMsg, setErrorMsg, execRequest, loading } =
     useManage({ fetchData: fetchRows, emptyData: EMPTY_DATA });
-  const { outbounds, products, buyers } = items;
-  const { draft, startEdit, updateDraft, resetEdit, isEditing, setDraft } =
-    useRowEdit();
-  // 상단 신규 등록 폼 상태
-  const [date, setDate] = useState(today());
+  const { outbounds, products, orders } = items;
+  const { draft, startEdit, updateDraft, resetEdit, isEditing } = useRowEdit();
+  const [date, setDate] = useState(today);
   const [type, setType] = useState(SALE);
+  const [orderId, setOrderId] = useState("");
   const [selectedProduct, setProductId] = useState(null);
   const productId = selectedProduct ?? String(products[0]?.id ?? "");
-  const [selectedBuyer, setBuyerId] = useState(null);
-  const buyerId = selectedBuyer ?? String(buyers[0]?.id ?? "");
   const [qty, setQty] = useState("");
+  const order = orders.find((item) => String(item.id) === orderId);
+  const waiting = order?.orderDetails.filter((item) => item.state === "주문접수") ?? [];
 
-  const findProduct = (id) => products.find((p) => Number(p.id) === Number(id));
-  const findBuyer = (id) =>
-    id ? buyers.find((b) => Number(b.id) === Number(id)) || null : null;
-  // 구분 변경 시 판매 외 출고(OTHER)일 때 고객 선택 비활성화 및 초기화
-  const handleTypeChange = (nextType) => {
-    setType(nextType);
-    if (nextType === OTHER) {
-      setBuyerId("");
-    } else if (!buyerId && buyers[0]) {
-      setBuyerId(String(buyers[0].id));
-    }
-  };
-
-  // 상단 폼: 출고 내역 등록 (POST /outbound)
   const handleCreate = async (e) => {
     e.preventDefault();
-    setErrorMsg("");
-
-    const numQty = Number(qty);
-    if (
-      !date ||
-      !type ||
-      !productId ||
-      !Number.isFinite(numQty) ||
-      numQty <= 0
-    ) {
-      return setErrorMsg("출고일, 구분, 상품, 수량을 올바르게 입력하세요.");
-    }
-    if (type === SALE && !buyerId) {
-      return setErrorMsg("판매 출고 시 고객을 선택하세요.");
+    if (!date) return setErrorMsg("출고일을 입력하세요.");
+    if (type === SALE) {
+      if (!order || !waiting.length) return setErrorMsg("출고할 주문을 선택하세요.");
+      if (!waiting.some((item) => item.product.qty > 0)) {
+        return setErrorMsg("출고할 수 있는 재고가 없습니다.");
+      }
+    } else if (!productId || !Number.isSafeInteger(Number(qty)) || Number(qty) < 1) {
+      return setErrorMsg("상품을 선택하고 수량을 양의 정수로 입력하세요.");
     }
 
-    const prodId = Number(productId);
-    const resolvedBuyerId = type === SALE ? Number(buyerId) : null;
-    const payload = {
-      outbound_date: `${date}T00:00:00`,
-      type: type === SALE ? "SALE" : "OTHER",
-      product_id: prodId,
-      buyer_id: resolvedBuyerId,
-      outbound_qty: numQty,
-    };
+    const payload = type === SALE
+      ? { date, type: "SALE", orderId: order.id }
+      : { date, type: "OTHER", productId: Number(productId), qty: Number(qty) };
 
     await execRequest(async () => {
       await api.post("/outbound", payload);
+      setOrderId("");
       setQty("");
     }, "출고 등록에 실패했습니다.");
   };
 
-  // 행 '수정' 클릭 시 해당 행을 편집 모드로 전환
   const handleEdit = (row) => {
     setErrorMsg("");
-    const rowType = row.type ?? SALE;
     startEdit(row.id, {
-      date: toDateInput(row.date || row.outbound_date),
-      type: rowType,
-      productId: String(
-        row.productId ?? row.product_id ?? row.product?.id ?? "",
-      ),
-      buyerId:
-        rowType === SALE
-          ? String(
-              row.buyerId ??
-                row.buyer_id ??
-                row.buyer?.id ??
-                buyers[0]?.id ??
-                "",
-            )
-          : "",
-      qty: String(row.qty ?? row.outbound_qty ?? ""),
+      date: toDateInput(row.date),
+      productId: String(row.product.id),
+      qty: String(row.qty),
     });
   };
 
-  // 행 편집 중 구분 변경 처리
-  const handleDraftTypeChange = (nextType) => {
-    setDraft((prev) => ({
-      ...prev,
-      type: nextType,
-      buyerId:
-        nextType === SALE ? prev.buyerId || String(buyers[0]?.id ?? "") : "",
-    }));
-  };
-
-  // 행 '저장' 클릭 시 수정 반영 (PUT /outbound)
   const saveEdit = async (row) => {
     if (!draft) return;
-    setErrorMsg("");
-
-    const numQty = Number(draft.qty);
-    const prodId = Number(draft.productId);
-    if (
-      !draft.date ||
-      !draft.type ||
-      !prodId ||
-      !Number.isFinite(numQty) ||
-      numQty <= 0
-    ) {
-      return setErrorMsg("수정할 값을 확인하세요.");
+    const quantity = Number(draft.qty);
+    if (!draft.date || !draft.productId || !Number.isSafeInteger(quantity) || quantity < 1) {
+      return setErrorMsg("출고일, 상품, 수량을 확인하세요.");
     }
-    if (draft.type === SALE && !draft.buyerId) {
-      return setErrorMsg("판매 출고 시 고객을 선택하세요.");
-    }
-
-    const resolvedBuyerId =
-      draft.type === SALE ? Number(draft.buyerId) : null;
-    const payload = {
-      id: row.id,
-      outbound_date: `${draft.date}T00:00:00`,
-      type: draft.type === SALE ? "SALE" : "OTHER",
-      product_id: prodId,
-      buyer_id: resolvedBuyerId,
-      outbound_qty: numQty,
-    };
 
     await execRequest(async () => {
-      await api.put("/outbound", payload);
+      await api.put("/outbound", {
+        id: row.id,
+        date: draft.date,
+        type: row.type === SALE ? "SALE" : "OTHER",
+        productId: Number(draft.productId),
+        qty: quantity,
+      });
       resetEdit();
     }, "출고 수정에 실패했습니다.");
   };
 
-  // 행 '삭제' 클릭 시 삭제 처리 (DELETE /outbound/{outboundId})
   const handleDelete = async (id) => {
     setErrorMsg("");
 
@@ -203,7 +145,20 @@ const OutboundManage = ({ selectedId = null }) => {
       description="판매와 판매 외 출고 내역을 등록·수정·삭제한다"
       errorMsg={errorMsg}
     >
-      <ManageForm onSubmit={handleCreate}>
+      <ManageForm
+        onSubmit={handleCreate}
+        details={order && type === SALE && (
+          <div className="outbound-order-items">
+            <strong>출고 예정 수량</strong>
+            {waiting.map(({ product, orderQty }) => (
+              <span key={product.id}>
+                {product.name} {Math.min(orderQty, product.qty).toLocaleString()}개
+                {product.qty < orderQty && <> (주문 {orderQty.toLocaleString()}개, 재고 부족)</>}
+              </span>
+            ))}
+          </div>
+        )}
+      >
         <FormField label="출고일" htmlFor="outbound-date">
           <input
             id="outbound-date"
@@ -219,67 +174,54 @@ const OutboundManage = ({ selectedId = null }) => {
             id="outbound-type"
             className="manage-select"
             value={type}
-            onChange={(e) => handleTypeChange(e.target.value)}
+            onChange={(e) => setType(e.target.value)}
           >
             <option value={SALE}>판매</option>
             <option value={OTHER}>판매 외 출고</option>
           </select>
         </FormField>
 
-        <FormField
-          label="상품"
-          htmlFor="outbound-product"
-          className="manage-field--wide"
-        >
-          <select
-            id="outbound-product"
-            className="manage-select"
-            value={productId}
-            onChange={(e) => setProductId(e.target.value)}
-          >
-            {products.map((p) => (
-              <option key={p.id} value={p.id}>
-                {p.code ? `${p.code} ${p.name}` : p.name}
-              </option>
-            ))}
-          </select>
-        </FormField>
-
-        <FormField label="고객 (판매일 때)" htmlFor="outbound-buyer">
-          <select
-            id="outbound-buyer"
-            className="manage-select"
-            value={buyerId}
-            disabled={type !== SALE}
-            onChange={(e) => setBuyerId(e.target.value)}
-          >
-            {type !== SALE ? (
-              <option value="">해당 없음</option>
-            ) : (
-              buyers.map((b) => (
-                <option key={b.id} value={b.id}>
-                  {b.name}
+        {type === SALE ? (
+          <FormField label="주문" htmlFor="outbound-order" className="manage-field--wide">
+            <select
+              id="outbound-order"
+              className="manage-select"
+              value={order ? orderId : ""}
+              onChange={(e) => setOrderId(e.target.value)}
+            >
+              <option value="">{orders.length ? "주문 선택" : "접수된 주문이 없습니다"}</option>
+              {orders.map((item) => (
+                <option key={item.id} value={item.id}>
+                  #{item.id} · {toDateInput(item.date)} · {item.buyer?.name ?? "판매처 없음"}
                 </option>
-              ))
-            )}
-          </select>
-        </FormField>
-
-        <FormField
-          label="수량 (개)"
-          htmlFor="outbound-qty"
-          className="manage-field--narrow"
-        >
-          <input
-            id="outbound-qty"
-            type="number"
-            min="1"
-            className="manage-input"
-            placeholder="120"
-            value={qty}
-            onChange={(e) => setQty(e.target.value)}
-          />
-        </FormField>
+              ))}
+            </select>
+          </FormField>
+        ) : (
+          <>
+            <FormField label="상품" htmlFor="outbound-product" className="manage-field--wide">
+              <select
+                id="outbound-product"
+                className="manage-select"
+                value={productId}
+                onChange={(e) => setProductId(e.target.value)}
+              >
+                {productOptions(products)}
+              </select>
+            </FormField>
+            <FormField label="수량 (개)" htmlFor="outbound-qty" className="manage-field--narrow">
+              <input
+                id="outbound-qty"
+                type="number"
+                min="1"
+                className="manage-input"
+                placeholder="120"
+                value={qty}
+                onChange={(e) => setQty(e.target.value)}
+              />
+            </FormField>
+          </>
+        )}
       </ManageForm>
       <ManageTable
         singleResult={selectedId !== null}
@@ -294,23 +236,6 @@ const OutboundManage = ({ selectedId = null }) => {
       >
         {outbounds.map((row) => {
           const editing = isEditing(row.id);
-          const activeType = editing ? draft.type : row.type ?? SALE;
-          const prodInfo =
-            findProduct(
-              editing
-                ? draft.productId
-                : (row.productId ?? row.product_id ?? row.product?.id),
-            ) || row.product;
-          const buyerInfo =
-            activeType === SALE
-              ? findBuyer(
-                  editing
-                    ? draft.buyerId
-                    : (row.buyerId ?? row.buyer_id ?? row.buyer?.id),
-                ) || row.buyer
-              : null;
-          const displayQty = row.qty ?? row.outbound_qty ?? 0;
-
           return (
             <tr key={row.id}>
               <td>
@@ -322,66 +247,23 @@ const OutboundManage = ({ selectedId = null }) => {
                     onChange={(e) => updateDraft("date", e.target.value)}
                   />
                 ) : (
-                  toDateInput(row.date || row.outbound_date)
+                  toDateInput(row.date)
                 )}
               </td>
 
+              <td>{renderTypeBadge(row.type)}</td>
               <td>
-                {editing ? (
-                  <select
-                    className="manage-cell-select"
-                    value={draft.type}
-                    onChange={(e) => handleDraftTypeChange(e.target.value)}
-                  >
-                    <option value={SALE}>판매</option>
-                    <option value={OTHER}>판매 외 출고</option>
-                  </select>
-                ) : (
-                  renderTypeBadge(activeType)
-                )}
-              </td>
-
-              <td>
-                {editing ? (
+                {editing && row.type === OTHER ? (
                   <select
                     className="manage-cell-select"
                     value={draft.productId}
                     onChange={(e) => updateDraft("productId", e.target.value)}
                   >
-                    {products.map((p) => (
-                      <option key={p.id} value={p.id}>
-                        {p.code ? `${p.code} ${p.name}` : p.name}
-                      </option>
-                    ))}
+                    {productOptions(products)}
                   </select>
-                ) : (
-                  (prodInfo?.name ?? "-")
-                )}
+                ) : row.product.name}
               </td>
-
-              <td>
-                {editing ? (
-                  <select
-                    className="manage-cell-select"
-                    value={draft.buyerId}
-                    disabled={draft.type !== SALE}
-                    onChange={(e) => updateDraft("buyerId", e.target.value)}
-                  >
-                    {draft.type !== SALE ? (
-                      <option value="">—</option>
-                    ) : (
-                      buyers.map((b) => (
-                        <option key={b.id} value={b.id}>
-                          {b.name}
-                        </option>
-                      ))
-                    )}
-                  </select>
-                ) : (
-                  (buyerInfo?.name ?? "—")
-                )}
-              </td>
-
+              <td>{row.buyer?.name ?? "—"}</td>
               <td className="text-right manage-qty-cell">
                 {editing ? (
                   <input
@@ -392,7 +274,7 @@ const OutboundManage = ({ selectedId = null }) => {
                     onChange={(e) => updateDraft("qty", e.target.value)}
                   />
                 ) : (
-                  `${Number(displayQty).toLocaleString()}개`
+                  `${row.qty.toLocaleString()}개`
                 )}
               </td>
 

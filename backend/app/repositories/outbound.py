@@ -31,7 +31,7 @@ class OutboundRepository(BaseRepository[Outbound]):
             self._in_period(stmt, Outbound.outbound_date, start_date, end_date)
         ) or 0
 
-    def ship_order(self, order_id: int) -> list[Outbound]:
+    def ship_order(self, order_id: int, date: dt.date | dt.datetime) -> list[Outbound]:
         with self._transaction():
             order = self._get_or_raise(Order, order_id, lock=True)
             waiting = [i for i in order.items if i.state == OrderState.RECEIVED]
@@ -39,9 +39,11 @@ class OutboundRepository(BaseRepository[Outbound]):
                 raise ValueError(f"주문 {order_id}번 확인 필요")
             shipped = []
             for item in sorted(waiting, key=lambda i: i.product_id):
-                outbound = self._ship_item(item)
+                outbound = self._ship_item(item, to_datetime(date))
                 if outbound is not None:
                     shipped.append(outbound)
+            if not shipped:
+                raise ValueError('출고할 수 있는 재고가 없습니다.')
             order.update_state()
             self.session.flush()
             for _ in shipped:
@@ -49,7 +51,7 @@ class OutboundRepository(BaseRepository[Outbound]):
             self._log(LogType.UPDATE, LogTarget.ORDER)
         return shipped
 
-    def _ship_item(self, item: OrderProduct) -> Outbound | None:
+    def _ship_item(self, item: OrderProduct, date: dt.datetime) -> Outbound | None:
         product = self._get_or_raise(Product, item.product_id, lock=True)
         qty = min(item.order_qty, product.product_qty or 0)
         outbound = None
@@ -57,7 +59,7 @@ class OutboundRepository(BaseRepository[Outbound]):
             product.decrease_qty(qty)
             outbound = Outbound(
                 outbound_qty=qty,
-                outbound_date=dt.datetime.now(),
+                outbound_date=date,
                 type=OutboundType.SALE,
                 product_id=product.id,
                 item=item,
