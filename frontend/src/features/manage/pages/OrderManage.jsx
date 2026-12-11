@@ -33,6 +33,7 @@ const COLUMNS = [
   { key: "판매처", label: "판매처" },
   { key: "상품", label: "상품" },
   { key: "수량", label: "수량", className: "text-right" },
+  { key: "상태", label: "출고 상태", className: "text-center" },
   { key: "관리", label: "관리", className: "text-center" },
 ];
 
@@ -53,6 +54,7 @@ async function fetchData(page, pageSize) {
         id: detail === order ? undefined : detail.id,
         productId: detail.productId ?? detail.product_id ?? detail.product?.id,
         product: detail.product,
+        state: detail.state,
         qty: detail.qty ?? detail.order_qty ?? detail.orderQty,
       })),
     };
@@ -352,6 +354,12 @@ const OrderManage = () => {
                   ) : (
                     `${Number(detail.qty).toLocaleString()}개`
                   )}
+                </td>
+
+                <td className="text-center">
+                  <span className="order-status" data-status={detail.state}>
+                    {detail.state ?? "-"}
+                  </span>
                 </td>
 
                 {isFirst && (

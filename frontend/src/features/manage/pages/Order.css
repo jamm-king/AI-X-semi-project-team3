@@ -54,3 +54,23 @@
   opacity: 0.45;
   cursor: not-allowed;
 }
+
+.order-status {
+  font-weight: 600;
+}
+
+.order-status[data-status="주문접수"] {
+  color: #2563EB;
+}
+
+.order-status[data-status="출고성공"] {
+  color: #047857;
+}
+
+.order-status[data-status="부분출고"] {
+  color: #C2410C;
+}
+
+.order-status[data-status="출고실패"] {
+  color: #DC2626;
+}

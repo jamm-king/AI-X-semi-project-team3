@@ -31,43 +31,63 @@ class OutboundRepository(BaseRepository[Outbound]):
             self._in_period(stmt, Outbound.outbound_date, start_date, end_date)
         ) or 0
 
-    def ship_order(self, order_id: int, date: dt.date | dt.datetime) -> list[Outbound]:
+    def ship_order(
+        self,
+        order_id: int,
+        date: dt.date | dt.datetime,
+        quantities: dict[int, int],
+        failed_product_ids: set[int],
+    ) -> list[Outbound]:
         with self._transaction():
             order = self._get_or_raise(Order, order_id, lock=True)
-            waiting = [i for i in order.items if i.state == OrderState.RECEIVED]
+            waiting = {
+                item.product_id: item for item in order.items
+                if item.state == OrderState.RECEIVED
+            }
             if not waiting:
-                raise ValueError(f"주문 {order_id}번 확인 필요")
+                raise ValueError("이미 출고 처리가 끝난 주문입니다.")
+            if quantities.keys() & failed_product_ids:
+                raise ValueError("같은 상품을 출고와 출고 실패로 동시에 처리할 수 없습니다.")
+            requested = quantities.keys() | failed_product_ids
+            if not requested <= waiting.keys():
+                raise ValueError("이 주문의 접수 상태인 상품만 처리할 수 있습니다.")
+            if not failed_product_ids and not any(quantities.values()):
+                raise ValueError("출고하거나 실패 처리할 상품을 선택하세요.")
+
             shipped = []
-            for item in sorted(waiting, key=lambda i: i.product_id):
-                outbound = self._ship_item(item, to_datetime(date))
-                if outbound is not None:
-                    shipped.append(outbound)
-            if not shipped:
-                raise ValueError('출고할 수 있는 재고가 없습니다.')
+            shipment_date = to_datetime(date)
+            for product_id in sorted(requested):
+                item = waiting[product_id]
+                if product_id in failed_product_ids:
+                    item.state = OrderState.FAILED
+                else:
+                    qty = quantities[product_id]
+                    if qty == 0:
+                        continue
+                    if not 0 < qty <= item.order_qty:
+                        raise ValueError(f"출고 수량은 주문 수량 {item.order_qty}개를 초과할 수 없습니다.")
+                    shipped.append(self._ship_item(item, shipment_date, qty))
+                    item.update_state()
+                self._log(LogType.UPDATE, LogTarget.ORDER_PRODUCT)
+
             order.update_state()
             self.session.flush()
-            for _ in shipped:
-                self._log(LogType.ADD)
             self._log(LogType.UPDATE, LogTarget.ORDER)
         return shipped
 
-    def _ship_item(self, item: OrderProduct, date: dt.datetime) -> Outbound | None:
+    def _ship_item(self, item: OrderProduct, date: dt.datetime, qty: int) -> Outbound:
         product = self._get_or_raise(Product, item.product_id, lock=True)
-        qty = min(item.order_qty, product.product_qty or 0)
-        outbound = None
-        if qty > 0:
-            product.decrease_qty(qty)
-            outbound = Outbound(
-                outbound_qty=qty,
-                outbound_date=date,
-                type=OutboundType.SALE,
-                product_id=product.id,
-                item=item,
-            )
-            self.session.add(outbound)
-            self._log(LogType.UPDATE, LogTarget.PRODUCT)
-        item.update_state()
-        self._log(LogType.UPDATE, LogTarget.ORDER_PRODUCT)
+        product.decrease_qty(qty)
+        outbound = Outbound(
+            outbound_qty=qty,
+            outbound_date=date,
+            type=OutboundType.SALE,
+            product_id=product.id,
+            item=item,
+        )
+        self.session.add(outbound)
+        self._log(LogType.ADD)
+        self._log(LogType.UPDATE, LogTarget.PRODUCT)
         return outbound
 
     def register_other(self, data: OutboundCreate) -> Outbound:

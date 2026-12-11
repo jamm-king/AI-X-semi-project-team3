@@ -1,7 +1,7 @@
 import datetime as dt
 from sqlalchemy import func, select
 from app.enums import LogTarget, LogType, OrderState
-from app.models import Buyer, Order, OrderProduct, Outbound, Product
+from app.models import Buyer, Order, OrderProduct, Product
 from app.repositories.base import BaseRepository, Page
 from app.repositories.inputs import OrderCreate, to_datetime
 
@@ -65,12 +65,11 @@ class OrderRepository(BaseRepository[Order]):
 
     def pending_qty(self, product_id: int, through: dt.date) -> int:
         stmt = (
-            select(func.sum(OrderProduct.order_qty - func.coalesce(Outbound.outbound_qty, 0)))
+            select(func.sum(OrderProduct.order_qty))
             .join(Order, Order.id == OrderProduct.order_id)
-            .outerjoin(OrderProduct.outbound)
             .where(
                 OrderProduct.product_id == product_id,
-                OrderProduct.state.in_((OrderState.RECEIVED, OrderState.PARTIAL)),
+                OrderProduct.state == OrderState.RECEIVED,
             )
         )
         stmt = self._in_period(stmt, Order.order_date, None, through)
