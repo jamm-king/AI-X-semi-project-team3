@@ -13,6 +13,8 @@ class Settings(BaseSettings):
     ACCESS_TOKEN_EXPIRE_MINUTES: int = 2
     REFRESH_TOKEN_EXPIRE_DAYS: int = 7
     AI_DIR: Path
+    API_PREFIX: str = ""
+    COOKIE_SECURE: bool = False
 
     @field_validator("AI_DIR")
     @classmethod
