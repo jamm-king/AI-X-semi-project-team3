@@ -128,8 +128,11 @@ class OrderRepository(BaseRepository[Order]):
         end_date: dt.date | None = None,
         page: int = 1,
         size: int = 20,
+        ready_to_ship: bool = False,
     ) -> Page[Order]:
         stmt = select(Order)
+        if ready_to_ship:
+            stmt = stmt.where(Order.items.any(OrderProduct.state == OrderState.RECEIVED))
         if state is not None:
             stmt = stmt.where(Order.state == state)
         stmt = self._in_period(stmt, Order.order_date, start_date, end_date)
